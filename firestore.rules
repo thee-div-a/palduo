@@ -9,6 +9,8 @@ service cloud.firestore {
     function myEmail() { return request.auth.token.email.lower(); }
     function folderDoc(fid) { return get(/databases/$(database)/documents/folders/$(fid)); }
     function isMember(fid) { return signedIn() && request.auth.uid in folderDoc(fid).data.members; }
+    // A folder is for two partners only.
+    function maxMembers() { return 2; }
 
     // Profile: username, email, photo
     match /users/{uid} {
@@ -24,7 +26,7 @@ service cloud.firestore {
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.members == [request.auth.uid];
 
-      allow update: if signedIn() && (
+      allow update: if signedIn() && request.resource.data.members.size() <= maxMembers() && (
         // The owner: can change anything. The new owner must be a member.
         (resource.data.ownerId == request.auth.uid
           && request.resource.data.ownerId in request.resource.data.members)
@@ -37,6 +39,7 @@ service cloud.firestore {
         ||
         // An invited person: can add only themselves, if an invitation exists.
         (!(request.auth.uid in resource.data.members)
+          && resource.data.members.size() < maxMembers()
           && exists(/databases/$(database)/documents/invites/$(fid + '_' + myEmail()))
           && request.resource.data.members.toSet() == resource.data.members.toSet().union([request.auth.uid].toSet())
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberInfo']))
@@ -56,6 +59,7 @@ service cloud.firestore {
         && (resource.data.toEmail == myEmail() || isMember(resource.data.folderId));
       allow create, update: if signedIn()
         && isMember(request.resource.data.folderId)
+        && folderDoc(request.resource.data.folderId).data.members.size() < maxMembers()
         && request.resource.data.fromUid == request.auth.uid
         && request.resource.data.toEmail == request.resource.data.toEmail.lower()
         && iid == request.resource.data.folderId + '_' + request.resource.data.toEmail;

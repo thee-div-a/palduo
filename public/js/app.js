@@ -37,7 +37,7 @@ function friendly(e) {
     "auth/wrong-password": "Wrong email or password.",
     "auth/user-not-found": "No account has this email.",
     "auth/email-already-in-use": "This email already has an account. Sign in instead.",
-    "auth/weak-password": "Use 6 or more characters for the password.",
+    "auth/weak-password": "Use 8 or more characters for the password.",
     "auth/credential-already-in-use": "Another account already uses this password sign-in.",
     "auth/unauthorized-domain": "This website address is not approved in Firebase. Add it in Authentication > Settings > Authorized domains.",
     "auth/operation-not-supported-in-this-environment": "Google sign-in needs a web server. Run the start script, then open http://localhost:8080.",
@@ -72,6 +72,15 @@ function confirmBox({ title, text, okText = "Yes", danger = false, typeWord = ""
     });
   });
 }
+/* ---------------- theme (light / dark) ---------------- */
+const currentTheme = () => document.documentElement.dataset.theme === "light" ? "light" : "dark";
+const themeIcon = () => (currentTheme() === "light" ? "moon" : "sun");
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("palduo-theme", t); } catch {}
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "light" ? "#f3f7f4" : "#07150f");
+}
+const MAX_MEMBERS = 2; // PalDuo is for two partners
 const empty = (ic, text) => `<div class="empty">${icon(ic, 26)}<span>${text}</span></div>`;
 const head = (eyebrow, title, sub, right = "") => `<div class="head"><div>
     ${eyebrow ? `<div class="eyebrow">${eyebrow}</div>` : ""}<h1>${title}</h1>${sub ? `<p class="muted" style="margin-top:6px">${sub}</p>` : ""}</div>${right}</div>`;
@@ -233,6 +242,7 @@ function sidebar(r) {
         ${open ? `<div class="sub">${FOLDER_TABS.slice(1).map(([k, ic, l]) => `<a href="${tabHref(f.id, k)}" class="${r.name === k ? "on" : ""}">${icon(ic, 16)}<span>${l}</span>${k === "bills" && reminders(f.id).length ? `<span class="chip gold count">${reminders(f.id).length}</span>` : ""}</a>`).join("")}</div>` : ""}`;
       }).join("") || `<p class="tiny faint" style="padding:4px 12px">No folders yet.</p>`}
     </div>
+    <button class="theme-row" data-action="theme" aria-label="Switch light or dark mode">${icon(themeIcon(), 17)}<span>${currentTheme() === "light" ? "Dark mode" : "Light mode"}</span></button>
     <div class="me">
       ${avatar(me, 38)}
       <div class="grow"><b>${esc(me.name)}</b><p class="tiny faint">${esc(me.email)}</p></div>
@@ -247,6 +257,7 @@ function mobileTop(r) {
     <a href="#/">${logoMark(32)}</a>
     <div class="grow" style="overflow:hidden">${f ? `<p class="tiny faint">Shared folder</p><b style="white-space:nowrap">${esc(f.name)}</b>` : `<span class="wordmark">Pal<b>Duo</b></span>`}</div>
     ${S.myInvites.length ? `<a href="#/" class="chip gold">${icon("mail", 14)} ${S.myInvites.length}</a>` : ""}
+    <button class="b-ghost b-icon b-sm" data-action="theme" aria-label="Switch light or dark mode">${icon(themeIcon(), 18)}</button>
     <a href="#/profile" aria-label="Profile">${avatar(myInfo(), 34)}</a>
   </header>`;
 }
@@ -260,21 +271,21 @@ function mobileNav(r) {
 /* ---------------- auth ---------------- */
 function viewAuth() {
   const signup = S.ui.authTab === "signup";
-  return `<div class="auth"><div class="bento">
+  return `<div class="auth"><button class="b-ghost b-icon theme-fab" data-action="theme" aria-label="Switch light or dark mode" title="Light or dark mode">${icon(themeIcon(), 18)}</button><div class="bento">
     <section class="card felt c7 hero">
-      <div class="coin-big">${logoMark(380)}</div>
-      ${brand(46)}
-      <h1>Money is easier<br><span>together.</span></h1>
-      <p class="muted" style="max-width:44ch;font-size:1.02rem;position:relative">Paldo starts with two. PalDuo helps partners share allowances, savings, debts, and bills.</p>
+      <div class="hero-art" aria-hidden="true"><div class="coin-big">${logoMark(380)}</div><i class="mote m1"></i><i class="mote m2"></i><i class="mote m3"></i></div>
+      <div class="rise" style="--d:0">${brand(46)}</div>
+      <h1 class="rise" style="--d:1">Money is easier<br><span class="shine">together.</span></h1>
+      <p class="muted rise" style="--d:2;max-width:44ch;font-size:1.02rem">Paldo starts with two. PalDuo helps partners share allowances, savings, debts, and bills.</p>
       <div class="feat">
         ${[["folder", "#facc15", "Shared folders", "Make a folder. Invite your partner or housemate."],
            ["sun", "#fde047", "Daily allowance", "Allowance, expenses, and what is left, for each person."],
            ["piggy", "#7fe3b8", "Savings and debt", "Save, take out, or borrow with a fixed or weekly interest."],
-           ["receipt", "#a3e635", "Expected expenses", "Record bills and see what is due next."]].map(([ic, c, t, d]) =>
-          `<div>${tile(ic, c, 40)}<div><b>${t}</b><p class="small muted">${d}</p></div></div>`).join("")}
+           ["receipt", "#a3e635", "Expected Expenses", "Record bills and see what is due next."]].map(([ic, c, t, d], i) =>
+          `<div class="rise" style="--d:${3 + i}">${tile(ic, c, 40)}<div><b>${t}</b><p class="small muted">${d}</p></div></div>`).join("")}
       </div>
     </section>
-    <section class="card c5" style="padding:28px;gap:16px">
+    <section class="card c5 rise" style="--d:2;padding:28px;gap:16px">
       <div><h2 style="font-size:1.5rem">${signup ? "Create your account" : "Welcome back"}</h2></div>
       ${DEMO ? `<div class="note">${icon("sparkle", 16)}<span><b>Demo mode.</b> Firebase is not set up yet, so sign-in is simulated. Data stays in this browser only.</span></div>` : ""}
       <button class="b-google" data-action="google">
@@ -343,7 +354,7 @@ function ring(pct, over) {
   const r = 58, c = 2 * Math.PI * r, v = Math.min(100, pct);
   return `<svg viewBox="0 0 140 140" aria-hidden="true">
     <defs><linearGradient id="ringG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${over ? "#ffb27a" : "#34c38a"}"/><stop offset="1" stop-color="${over ? "#ff8a7a" : "#facc15"}"/></linearGradient></defs>
-    <circle cx="70" cy="70" r="${r}" fill="none" stroke="rgba(1,14,9,.5)" stroke-width="12"/>
+    <circle class="track" cx="70" cy="70" r="${r}" fill="none" stroke="rgba(1,14,9,.5)" stroke-width="12"/>
     <circle cx="70" cy="70" r="${r}" fill="none" stroke="url(#ringG)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(c * v) / 100} ${c}"/></svg>`;
 }
 function viewOverview() {
@@ -637,7 +648,7 @@ function viewMembers() {
   return head(`${icon("users", 16)} Members`, "People in this folder", "") + `
   <div class="bento">
     <section class="card c7">
-      <div class="card-h"><h3>${icon("users", 16)} Members</h3><span class="chip">${memberIds().length}</span></div>
+      <div class="card-h"><h3>${icon("users", 16)} Members</h3><span class="chip ${memberIds().length >= MAX_MEMBERS ? "green" : ""}">${memberIds().length} of ${MAX_MEMBERS}</span></div>
       <div class="list">${memberIds().map((uid) => { const i = info(uid); return `<div class="item">${avatar(i, 42)}
         <div class="grow"><p class="t">${esc(i.name)}${uid === S.user.uid ? ` <span class="faint" style="font-weight:500">(you)</span>` : ""}</p><p class="s">${esc(i.email || "")}</p></div>
         <span class="chip ${uid === f.ownerId ? "gold" : "green"}">${icon(uid === f.ownerId ? "crown" : "user", 12)} ${uid === f.ownerId ? "Owner" : "Member"}</span>
@@ -645,9 +656,11 @@ function viewMembers() {
       ${S.data.sentInvites.length ? `<div class="card-h" style="margin-top:6px"><h3>${icon("clock", 16)} Waiting for an answer</h3></div><div class="list">${S.data.sentInvites.map((iv) => `<div class="item">${tile("mail", "#facc15", 36)}<span class="grow t">${esc(iv.toEmail)}</span><button class="b-sm b-ghost" data-action="cancel-invite" data-id="${iv.id}">${icon("x", 15)} Cancel</button></div>`).join("")}</div>` : ""}
     </section>
     <section class="card gilt c5">
-      <div class="card-h"><h3>${icon("mail", 16)} Invite someone</h3></div>
-            <form data-form="invite" class="stack"><input id="iv-email" name="email" type="email" required placeholder="name@gmail.com" aria-label="Email"><button class="b-gold" type="submit">${icon("mail", 16)} Send invitation</button></form>
-      ${DEMO ? `<p class="tiny gold">Demo: jazylle@demo.palduo or duke@demo.palduo</p>` : ""}
+      <div class="card-h"><h3>${icon("mail", 16)} Invite your partner</h3></div>
+      ${memberIds().length >= MAX_MEMBERS ? `<div class="empty">${icon("users", 26)}<span>This folder is full. A folder has ${MAX_MEMBERS} members only.</span></div>`
+        : S.data.sentInvites.length ? `<div class="empty">${icon("clock", 26)}<span>Waiting for ${esc(S.data.sentInvites[0].toEmail)}. Cancel the invitation to invite another person.</span></div>`
+        : `<form data-form="invite" class="stack"><input id="iv-email" name="email" type="email" required placeholder="name@gmail.com" aria-label="Email"><button class="b-gold" type="submit">${icon("mail", 16)} Send invitation</button></form>
+      ${DEMO ? `<p class="tiny gold">Demo: jazylle@demo.palduo or duke@demo.palduo</p>` : ""}`}
     </section>
     <section class="card c6">
       <div class="card-h"><h3>${icon("pen", 16)} Folder name</h3></div>
@@ -726,6 +739,7 @@ async function createFolder(name) {
 }
 
 const actions = {
+  theme: () => { setTheme(currentTheme() === "light" ? "dark" : "light"); render(); },
   logout: () => run(() => B.auth.signOut()).then(() => { location.hash = "#/"; }),
   "auth-tab": () => { S.ui.authTab = S.ui.authTab === "signin" ? "signup" : "signin"; render(); },
   "new-folder": () => modal(`<div class="row">${tile("folder", "#facc15", 44)}<h2>New shared folder</h2></div>
@@ -784,6 +798,8 @@ const actions = {
   async "accept-invite"(el) {
     const iv = S.myInvites.find((x) => x.id === el.dataset.id);
     await run(async () => {
+      const target = await B.db.get(`folders/${iv.folderId}`).catch(() => null); // Firebase: the rules also check this
+      if (target && (target.members || []).length >= MAX_MEMBERS) throw new Error(`This folder is full. A folder has ${MAX_MEMBERS} members only.`);
       await B.db.update(`folders/${iv.folderId}`, { members: B.db.arrayUnion(S.user.uid), [`memberInfo.${S.user.uid}`]: { ...myInfo(), allowance: 0 } });
       await B.db.remove(`invites/${iv.id}`);
     }, `You joined ${iv.folderName}.`);
@@ -872,6 +888,8 @@ const forms = {
     const email = fd.get("email").trim().toLowerCase();
     const f = folder();
     if (email === S.user.email) throw new Error("You are already in this folder.");
+    if (f.members.length >= MAX_MEMBERS) throw new Error(`This folder is full. A folder has ${MAX_MEMBERS} members only.`);
+    if (S.data.sentInvites.length + f.members.length >= MAX_MEMBERS) throw new Error("You already invited a partner. Cancel that invitation first.");
     if (Object.entries(f.memberInfo || {}).some(([k, m]) => f.members.includes(k) && m.email === email)) throw new Error("This person is already a member.");
     await B.db.set(`invites/${f.id}_${email}`, { folderId: f.id, folderName: f.name, toEmail: email, fromUid: S.user.uid, fromName: myInfo().name, createdAt: Date.now() });
     toast(`Invitation sent to ${email}.`);

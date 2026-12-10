@@ -3,7 +3,7 @@
 PalDuo is a website for people who manage money together, for example couples or housemates.
 
 - Sign in with Google (or email and password).
-- Shared folders. You can invite other users by email.
+- Shared folders for two partners. Each folder has 2 members only: you and the partner you invite by email.
 - Overview by day, week, and month.
 - Daily Expenses: allowance for the day, expenses (category, amount), amount left.
 - Savings Tracker: add savings, take out, and debt from savings with interest. Each debt has a borrower name.
@@ -13,6 +13,7 @@ PalDuo is a website for people who manage money together, for example couples or
 - Expected Expenses: bills (the category is the bill name) with due date, repeat (weekly, monthly, yearly), and who pays.
 - Bill reminders 3 days before each due date.
 - Profile: change photo, username, password. Log out. Delete account.
+- Light mode and dark mode. Use the sun or moon button (sidebar, top bar, or sign-in page). PalDuo keeps your choice.
 
 The site is plain HTML, CSS, and JavaScript. It has no build step.
 The backend is **Firebase** (Authentication + Cloud Firestore). The free Spark plan is sufficient.

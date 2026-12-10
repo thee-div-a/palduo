@@ -13,6 +13,14 @@
     lastCard = card;
   }, { passive: true });
 
+  // Parallax: the landing coin moves a little with the pointer.
+  document.addEventListener("pointermove", (e) => {
+    const auth = document.querySelector(".auth");
+    if (!auth) return;
+    auth.style.setProperty("--px", (e.clientX / innerWidth - 0.5).toFixed(3));
+    auth.style.setProperty("--py", (e.clientY / innerHeight - 0.5).toFixed(3));
+  }, { passive: true });
+
   // 2. Glowing cursor
   const fine = window.matchMedia("(hover: hover) and (pointer: fine)");
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
