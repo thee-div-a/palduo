@@ -1,0 +1,66 @@
+rules_version = '2';
+
+// PalDuo Firestore security rules.
+// Only folder members can see or change a folder and its data.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function myEmail() { return request.auth.token.email.lower(); }
+    function folderDoc(fid) { return get(/databases/$(database)/documents/folders/$(fid)); }
+    function isMember(fid) { return signedIn() && request.auth.uid in folderDoc(fid).data.members; }
+
+    // Profile: username, email, photo
+    match /users/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list: if signedIn() && resource.data.email == myEmail();
+      allow create, update, delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    match /folders/{fid} {
+      allow read: if signedIn() && request.auth.uid in resource.data.members;
+
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.members == [request.auth.uid];
+
+      allow update: if signedIn() && (
+        // The owner: can change anything. The new owner must be a member.
+        (resource.data.ownerId == request.auth.uid
+          && request.resource.data.ownerId in request.resource.data.members)
+        ||
+        // A member: can edit the folder and leave it, but cannot remove others or change the owner.
+        (request.auth.uid in resource.data.members
+          && request.resource.data.ownerId == resource.data.ownerId
+          && (request.resource.data.members.toSet() == resource.data.members.toSet()
+              || request.resource.data.members.toSet() == resource.data.members.toSet().difference([request.auth.uid].toSet())))
+        ||
+        // An invited person: can add only themselves, if an invitation exists.
+        (!(request.auth.uid in resource.data.members)
+          && exists(/databases/$(database)/documents/invites/$(fid + '_' + myEmail()))
+          && request.resource.data.members.toSet() == resource.data.members.toSet().union([request.auth.uid].toSet())
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberInfo']))
+      );
+
+      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+
+      // days, expenses, savings, bills
+      match /{sub}/{docId} {
+        allow read, write: if isMember(fid);
+      }
+    }
+
+    // Invitation id = "<folderId>_<email in lowercase>"
+    match /invites/{iid} {
+      allow read: if signedIn()
+        && (resource.data.toEmail == myEmail() || isMember(resource.data.folderId));
+      allow create, update: if signedIn()
+        && isMember(request.resource.data.folderId)
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.toEmail == request.resource.data.toEmail.lower()
+        && iid == request.resource.data.folderId + '_' + request.resource.data.toEmail;
+      allow delete: if signedIn()
+        && (resource.data.toEmail == myEmail() || isMember(resource.data.folderId));
+    }
+  }
+}
