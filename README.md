@@ -1,19 +1,18 @@
 # PalDuo
 
-PalDuo is a website for people who manage money together, for example couples or housemates.
+PalDuo is a website for people who manage money together.
 
 - Sign in with Google (or email and password).
 - Shared folders for two partners. Each folder has 2 members only: you and the partner you invite by email.
 - Overview by day, week, and month.
 - Daily Expenses: allowance for the day, expenses (category, amount), amount left.
 - Savings Tracker: add savings, take out, and debt from savings with interest. Each debt has a borrower name.
-  - **Fixed amount:** you set the interest in pesos. It is added one time. ₱1,000 + ₱50 = ₱1,050.
+  - **Fixed amount:** you set the interest in pesos. It is added one time. .
   - **Weekly percent:** you set a percent. It is added again for each full week that the debt is not paid.
-    The count starts on the pay-back date (or on the borrow date if you do not set one). ₱1,000 at 2%, 3 weeks unpaid = ₱1,060.
-- Expected Expenses: bills (the category is the bill name) with due date, repeat (weekly, monthly, yearly), and who pays.
+- Expected Expenses: bills with due date, repeat (weekly, monthly, yearly), and who pays.
 - Bill reminders 3 days before each due date.
 - Profile: change photo, username, password. Log out. Delete account.
-- Light mode and dark mode. Use the sun or moon button (sidebar, top bar, or sign-in page). PalDuo keeps your choice.
+- Light mode and dark mode. 
 
 The site is plain HTML, CSS, and JavaScript. It has no build step.
 The backend is **Firebase** (Authentication + Cloud Firestore). The free Spark plan is sufficient.
