@@ -1,15 +1,15 @@
 rules_version = '2';
 
 // PalDuo Firestore security rules.
-// Only folder members can see or change a folder and its data.
+// Only ledger members can see or change a ledger and its data.
 service cloud.firestore {
   match /databases/{database}/documents {
 
     function signedIn() { return request.auth != null; }
     function myEmail() { return request.auth.token.email.lower(); }
-    function folderDoc(fid) { return get(/databases/$(database)/documents/folders/$(fid)); }
-    function isMember(fid) { return signedIn() && request.auth.uid in folderDoc(fid).data.members; }
-    // A folder is for two partners only.
+    function ledgerDoc(fid) { return get(/databases/$(database)/documents/ledgers/$(fid)); }
+    function isMember(fid) { return signedIn() && request.auth.uid in ledgerDoc(fid).data.members; }
+    // A ledger is for two partners only.
     function maxMembers() { return 2; }
 
     // Profile: username, email, photo
@@ -19,7 +19,7 @@ service cloud.firestore {
       allow create, update, delete: if signedIn() && request.auth.uid == uid;
     }
 
-    match /folders/{fid} {
+    match /ledgers/{fid} {
       allow read: if signedIn() && request.auth.uid in resource.data.members;
 
       allow create: if signedIn()
@@ -31,7 +31,7 @@ service cloud.firestore {
         (resource.data.ownerId == request.auth.uid
           && request.resource.data.ownerId in request.resource.data.members)
         ||
-        // A member: can edit the folder and leave it, but cannot remove others or change the owner.
+        // A member: can edit the ledger and leave it, but cannot remove others or change the owner.
         (request.auth.uid in resource.data.members
           && request.resource.data.ownerId == resource.data.ownerId
           && (request.resource.data.members.toSet() == resource.data.members.toSet()
@@ -53,18 +53,18 @@ service cloud.firestore {
       }
     }
 
-    // Invitation id = "<folderId>_<email in lowercase>"
+    // Invitation id = "<ledgerId>_<email in lowercase>"
     match /invites/{iid} {
       allow read: if signedIn()
-        && (resource.data.toEmail == myEmail() || isMember(resource.data.folderId));
+        && (resource.data.toEmail == myEmail() || isMember(resource.data.ledgerId));
       allow create, update: if signedIn()
-        && isMember(request.resource.data.folderId)
-        && folderDoc(request.resource.data.folderId).data.members.size() < maxMembers()
+        && isMember(request.resource.data.ledgerId)
+        && ledgerDoc(request.resource.data.ledgerId).data.members.size() < maxMembers()
         && request.resource.data.fromUid == request.auth.uid
         && request.resource.data.toEmail == request.resource.data.toEmail.lower()
-        && iid == request.resource.data.folderId + '_' + request.resource.data.toEmail;
+        && iid == request.resource.data.ledgerId + '_' + request.resource.data.toEmail;
       allow delete: if signedIn()
-        && (resource.data.toEmail == myEmail() || isMember(resource.data.folderId));
+        && (resource.data.toEmail == myEmail() || isMember(resource.data.ledgerId));
     }
   }
 }

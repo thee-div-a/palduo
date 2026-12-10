@@ -144,7 +144,16 @@ const store = {
 function createDemoBackend() {
   const KEY = "palduo-demo-v1";
   const SESSION = "palduo-demo-session";
-  const load = () => { try { return JSON.parse(store.getItem(KEY)) || { docs: {}, users: {} }; } catch { return { docs: {}, users: {} }; } };
+  // Older demo data used "folders". Move it to "ledgers" so no data is lost.
+  const migrate = (st) => {
+    for (const k of Object.keys(st.docs || {})) {
+      const d = st.docs[k];
+      if (k.startsWith("invites/") && d && "folderId" in d) { d.ledgerId = d.folderId; d.ledgerName = d.folderName; delete d.folderId; delete d.folderName; }
+      if (k.startsWith("folders/")) { st.docs["ledgers/" + k.slice(8)] = d; delete st.docs[k]; }
+    }
+    return st;
+  };
+  const load = () => { try { return migrate(JSON.parse(store.getItem(KEY)) || { docs: {}, users: {} }); } catch { return { docs: {}, users: {} }; } };
   let state = load();
   const listeners = new Set();
   const authListeners = new Set();

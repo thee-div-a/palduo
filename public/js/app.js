@@ -6,11 +6,11 @@
 /* ================================================================== */
 let B; // backend
 const S = {
-  user: null, profile: null, folders: [], myInvites: [], ready: false,
-  allBills: {}, folderId: null, data: { days: [], expenses: [], savings: [], bills: [], sentInvites: [] },
+  user: null, profile: null, ledgers: [], myInvites: [], ready: false,
+  allBills: {}, ledgerId: null, data: { days: [], expenses: [], savings: [], bills: [], sentInvites: [] },
   ui: { period: "week", anchor: today(), dailyDate: today(), saveTab: "deposit", authTab: "signin" },
 };
-let globalSubs = [], folderSubs = [], lastKey = "";
+let globalSubs = [], ledgerSubs = [], lastKey = "", motionKey = "", motionAt = 0, sideAt = 0;
 let billSubs = {}; let remindedThisLoad = false;
 const $app = document.getElementById("app");
 const $overlay = document.getElementById("overlay");
@@ -72,23 +72,15 @@ function confirmBox({ title, text, okText = "Yes", danger = false, typeWord = ""
     });
   });
 }
-/* ---------------- theme (light / dark) ---------------- */
-const currentTheme = () => document.documentElement.dataset.theme === "light" ? "light" : "dark";
-const themeIcon = () => (currentTheme() === "light" ? "moon" : "sun");
-function setTheme(t) {
-  document.documentElement.dataset.theme = t;
-  try { localStorage.setItem("palduo-theme", t); } catch {}
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "light" ? "#f3f7f4" : "#07150f");
-}
 const MAX_MEMBERS = 2; // PalDuo is for two partners
 const empty = (ic, text) => `<div class="empty">${icon(ic, 26)}<span>${text}</span></div>`;
 const head = (eyebrow, title, sub, right = "") => `<div class="head"><div>
     ${eyebrow ? `<div class="eyebrow">${eyebrow}</div>` : ""}<h1>${title}</h1>${sub ? `<p class="muted" style="margin-top:6px">${sub}</p>` : ""}</div>${right}</div>`;
 
-const folder = () => S.folders.find((f) => f.id === S.folderId);
-const fpath = (sub) => `folders/${S.folderId}/${sub}`;
-const memberIds = () => folder()?.members || [];
-const info = (uid) => folder()?.memberInfo?.[uid] || { name: "Former member" };
+const ledger = () => S.ledgers.find((f) => f.id === S.ledgerId);
+const fpath = (sub) => `ledgers/${S.ledgerId}/${sub}`;
+const memberIds = () => ledger()?.members || [];
+const info = (uid) => ledger()?.memberInfo?.[uid] || { name: "Former member" };
 const myInfo = () => ({ name: S.profile?.username || S.user.displayName, photo: S.profile?.photo ?? S.user.photoURL ?? "", email: S.user.email });
 function allowanceFor(uid, date) {
   const d = S.data.days.find((x) => x.id === `${date}_${uid}`);
@@ -105,42 +97,42 @@ function greeting() {
 function route() {
   const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   if (parts[0] === "profile") return { name: "profile" };
-  if (parts[0] === "f" && parts[1]) return { name: parts[2] || "overview", folderId: parts[1] };
+  if ((parts[0] === "l" || parts[0] === "f") && parts[1]) return { name: parts[2] || "overview", ledgerId: parts[1] };
   return { name: "home" };
 }
-function openFolder(id) {
-  if (S.folderId === id) return;
-  folderSubs.forEach((u) => u()); folderSubs = [];
-  S.folderId = id;
+function openLedger(id) {
+  if (S.ledgerId === id) return;
+  ledgerSubs.forEach((u) => u()); ledgerSubs = [];
+  S.ledgerId = id;
   S.data = { days: [], expenses: [], savings: [], bills: [], sentInvites: [] };
   if (!id) return;
   for (const sub of ["days", "expenses", "savings", "bills"]) {
-    folderSubs.push(B.db.watch(fpath(sub), (docs) => { S.data[sub] = docs; render(); }));
+    ledgerSubs.push(B.db.watch(fpath(sub), (docs) => { S.data[sub] = docs; render(); }));
   }
-  folderSubs.push(B.db.watch("invites", (docs) => { S.data.sentInvites = docs; render(); }, ["folderId", "==", id]));
+  ledgerSubs.push(B.db.watch("invites", (docs) => { S.data.sentInvites = docs; render(); }, ["ledgerId", "==", id]));
 }
 window.addEventListener("hashchange", () => { render(); window.scrollTo(0, 0); });
 
 async function onAuth(user) {
-  globalSubs.forEach((u) => u()); globalSubs = []; openFolder(null);
+  globalSubs.forEach((u) => u()); globalSubs = []; openLedger(null);
   Object.values(billSubs).forEach((u) => u()); billSubs = {}; S.allBills = {}; remindedThisLoad = false;
-  S.user = user; S.profile = null; S.folders = []; S.myInvites = []; S.ready = !user;
-  if (!user) { render(); return; }
+  S.user = user; S.profile = null; S.ledgers = []; S.myInvites = []; S.ready = !user;
+  if (!user) { sideAt = 0; render(); return; }
   const uref = `users/${user.uid}`;
   const existing = await B.db.get(uref).catch(() => null);
   if (!existing) await B.db.set(uref, { username: user.displayName, email: user.email, photo: user.photoURL || "", createdAt: Date.now() });
   globalSubs.push(B.db.watch("users", (docs) => { S.profile = docs.find((d) => d.id === user.uid) || S.profile; render(); }, ["email", "==", user.email]));
-  globalSubs.push(B.db.watch("folders", (docs) => { S.folders = docs.sort((a, b) => a.createdAt - b.createdAt); S.ready = true; syncBillWatches(); render(); }, ["members", "array-contains", user.uid]));
+  globalSubs.push(B.db.watch("ledgers", (docs) => { S.ledgers = docs.sort((a, b) => a.createdAt - b.createdAt); S.ready = true; syncBillWatches(); render(); }, ["members", "array-contains", user.uid]));
   globalSubs.push(B.db.watch("invites", (docs) => { S.myInvites = docs; render(); }, ["toEmail", "==", user.email]));
 }
 
 /* ---------------- bill reminders ---------------- */
-// Every folder's bills are watched, so reminders cover all folders.
+// Every ledger's bills are watched, so reminders cover all ledgers.
 function syncBillWatches() {
-  const ids = new Set(S.folders.map((f) => f.id));
+  const ids = new Set(S.ledgers.map((f) => f.id));
   for (const id of Object.keys(billSubs)) if (!ids.has(id)) { billSubs[id](); delete billSubs[id]; delete S.allBills[id]; }
   for (const id of ids) if (!billSubs[id]) {
-    billSubs[id] = B.db.watch(`folders/${id}/bills`, (docs) => { S.allBills[id] = docs; afterBills(); render(); });
+    billSubs[id] = B.db.watch(`ledgers/${id}/bills`, (docs) => { S.allBills[id] = docs; afterBills(); render(); });
   }
 }
 const REMIND_DAYS = 3;
@@ -151,11 +143,11 @@ function dueText(days) {
   if (days === 1) return "due tomorrow";
   return `due in ${days} days`;
 }
-function reminders(folderId) {
+function reminders(ledgerId) {
   const t = today(), lim = addDays(t, REMIND_DAYS), out = [];
-  for (const f of S.folders) {
-    if (folderId && f.id !== folderId) continue;
-    for (const b of S.allBills[f.id] || []) if (!b.paid && b.dueDate <= lim) out.push({ ...b, folderId: f.id, folderName: f.name, days: daysBetween(t, b.dueDate) });
+  for (const f of S.ledgers) {
+    if (ledgerId && f.id !== ledgerId) continue;
+    for (const b of S.allBills[f.id] || []) if (!b.paid && b.dueDate <= lim) out.push({ ...b, ledgerId: f.id, ledgerName: f.name, days: daysBetween(t, b.dueDate) });
   }
   return out.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 }
@@ -168,26 +160,26 @@ function notifyReminders() {
   for (const r of reminders()) {
     if (seen[r.id] === t) continue; // one alert per bill per day
     seen[r.id] = t;
-    try { new Notification(`${billName(r)} is ${dueText(r.days)}`, { body: `${money(r.amount)} · ${r.folderName}`, icon: "logo.svg", tag: r.id }); } catch {}
+    try { new Notification(`${billName(r)} is ${dueText(r.days)}`, { body: `${money(r.amount)} · ${r.ledgerName}`, icon: "logo.svg", tag: r.id }); } catch {}
   }
   try { localStorage.setItem(KEY, JSON.stringify(seen)); } catch {}
 }
 function afterBills() {
-  if (Object.keys(S.allBills).length < S.folders.length) return; // wait for all folders
+  if (Object.keys(S.allBills).length < S.ledgers.length) return; // wait for all ledgers
   notifyReminders();
   const n = reminders().length;
   if (n && !remindedThisLoad) { remindedThisLoad = true; setTimeout(() => toast(`${n} ${n === 1 ? "bill is" : "bills are"} due soon. Check your reminders.`), 600); }
 }
 setInterval(notifyReminders, 60 * 60 * 1000); // check again every hour while PalDuo is open
-function reminderCard(folderId) {
-  const list = reminders(folderId);
+function reminderCard(ledgerId) {
+  const list = reminders(ledgerId);
   if (!list.length) return "";
   const perm = canNotify() ? Notification.permission : "unsupported";
   return `<section class="card gilt c12">
     <div class="card-h"><h3>${icon("bell", 16)} Bill reminders</h3>
       ${perm === "default" ? `<button class="b-sm" data-action="enable-alerts">${icon("bell", 15)} Turn on browser alerts</button>` : perm === "granted" ? `<span class="chip green">${icon("check", 12)} Browser alerts on</span>` : ""}</div>
-    <div class="list">${list.map((r) => `<a class="item" href="${tabHref(r.folderId, "bills")}">${catTile(r.category, 38)}
-      <div class="grow"><p class="t">${esc(billName(r))}</p><p class="s">${folderId ? "" : esc(r.folderName) + " · "}${prettyDate(r.dueDate)}</p></div>
+    <div class="list">${list.map((r) => `<a class="item" href="${tabHref(r.ledgerId, "bills")}">${catTile(r.category, 38)}
+      <div class="grow"><p class="t">${esc(billName(r))}</p><p class="s">${ledgerId ? "" : esc(r.ledgerName) + " · "}${prettyDate(r.dueDate)}</p></div>
       <span class="chip ${r.days < 0 ? "red" : "gold"}">${dueText(r.days)}</span><span class="amt">${money(r.amount)}</span></a>`).join("")}</div>
   </section>`;
 }
@@ -205,12 +197,12 @@ function render() {
   }
   lastKey = key;
 
-  if (!S.user) { $app.innerHTML = viewAuth(); return; }
-  if (!S.ready) { $app.innerHTML = `<div class="loader">${logoMark(64)}<span>Opening your folders…</span></div>`; return; }
-  if (r.folderId) {
-    if (!S.folders.some((f) => f.id === r.folderId)) { location.hash = "#/"; return; }
-    openFolder(r.folderId);
-  } else openFolder(null);
+  if (!S.user) { $app.innerHTML = viewAuth(); ambient(); return; }
+  if (!S.ready) { $app.innerHTML = `<div class="loader">${logoMark(64)}<span>Opening your ledgers…</span></div>`; return; }
+  if (r.ledgerId) {
+    if (!S.ledgers.some((f) => f.id === r.ledgerId)) { location.hash = "#/"; return; }
+    openLedger(r.ledgerId);
+  } else openLedger(null);
 
   const views = { profile: viewProfile, overview: viewOverview, daily: viewDaily, savings: viewSavings, bills: viewBills, members: viewMembers };
   const body = (views[r.name] || viewHome)();
@@ -222,10 +214,47 @@ function render() {
   }
   if (focusId) document.getElementById(focusId)?.focus();
   syncDebtFields();
+  ambient(); // soft gold lights and a slow shine on every box, like the landing page
+  // play the motion on a page or tab change. If live data re-draws the page during the motion, continue it.
+  const now = performance.now();
+  if (key !== motionKey) { motionKey = key; motionAt = now; enterMotion(0); }
+  else if (now - motionAt < 2000) enterMotion(now - motionAt);
+}
+/* Page motion: the landing-page entrance, used on every page */
+function ambient() {
+  document.querySelectorAll("#main .bento > .card, .auth .bento > .card").forEach((c, i) => {
+    if (c.querySelector(":scope > .hero-art")) return;
+    const r = (n) => ((i + 1) * n * 9301 + 49297) % 233280 / 233280; // fixed "random" value for each box
+    c.insertAdjacentHTML("afterbegin", `<div class="hero-art amb" aria-hidden="true" style="--sd:${(r(3) * -12).toFixed(1)}s">
+      <i class="mote m1" style="left:${(55 + r(5) * 38).toFixed(0)}%;top:${(8 + r(7) * 30).toFixed(0)}%;animation-delay:${(r(11) * -14).toFixed(1)}s"></i>
+      <i class="mote m2" style="left:${(10 + r(13) * 50).toFixed(0)}%;top:${(55 + r(17) * 35).toFixed(0)}%;animation-delay:${(r(19) * -17).toFixed(1)}s"></i>
+      <b class="sheen"></b></div>`);
+  });
+}
+function enterMotion(elapsed) {
+  const main = document.getElementById("main"); if (!main) return;
+  const now = performance.now();
+  if (!sideAt) sideAt = now;
+  const side = now - sideAt;
+  if (side < 1200) {
+    const el = document.querySelector(".side-in"); el?.style.setProperty("--t", side + "ms"); el?.classList.add("enter-side");
+    el?.querySelectorAll(".nav a, .nav-sec, .me").forEach((a, i) => { a.style.setProperty("--d", Math.min(i + 1, 10)); a.classList.add("enter-in"); });
+  }
+  main.style.setProperty("--t", elapsed + "ms");
+  const cards = [main.querySelector(".head"), ...main.querySelectorAll(".bento > .card")].filter(Boolean);
+  cards.forEach((el, i) => {
+    el.style.setProperty("--d", Math.min(i, 10)); el.classList.add("enter");
+    // the rows inside each box come in after the box
+    [...el.querySelectorAll(".item, .cat-row, .trio > *, .list > *, form > label, .row.between")].slice(0, 8)
+      .forEach((x, j) => { x.style.setProperty("--d", Math.min(i, 10) + 2 + j * 0.6); x.classList.add("enter-in"); });
+  });
+  main.classList.add("entering");
+  clearTimeout(enterMotion.timer);
+  enterMotion.timer = setTimeout(() => document.getElementById("main")?.classList.remove("entering"), 2400 - elapsed);
 }
 
-const FOLDER_TABS = [["overview", "overview", "Overview"], ["daily", "sun", "Daily"], ["savings", "piggy", "Savings"], ["bills", "receipt", "Bills"], ["members", "users", "Members"]];
-const tabHref = (fid, k) => `#/f/${fid}${k === "overview" ? "" : "/" + k}`;
+const LEDGER_TABS = [["overview", "overview", "Overview"], ["daily", "sun", "Daily"], ["savings", "piggy", "Savings"], ["bills", "receipt", "Bills"], ["members", "users", "Members"]];
+const tabHref = (fid, k) => `#/l/${fid}${k === "overview" ? "" : "/" + k}`;
 
 function sidebar(r) {
   const me = myInfo();
@@ -234,15 +263,14 @@ function sidebar(r) {
     <div class="nav">
       <a href="#/" class="${r.name === "home" ? "on" : ""}">${icon("home")}<span>Home</span>${S.myInvites.length + reminders().length ? `<span class="chip gold count">${S.myInvites.length + reminders().length}</span>` : ""}</a>
     </div>
-    <div class="nav-sec"><span>Shared folders</span><button class="b-ghost" data-action="new-folder" aria-label="New folder" title="New folder">${icon("plus", 16)}</button></div>
+    <div class="nav-sec"><span>Shared ledgers</span><button class="b-ghost" data-action="new-ledger" aria-label="New ledger" title="New ledger">${icon("plus", 16)}</button></div>
     <div class="nav">
-      ${S.folders.map((f) => {
-        const open = f.id === r.folderId;
-        return `<a href="${tabHref(f.id, "overview")}" class="${open && r.name === "overview" ? "on" : ""}">${icon("folder")}<span>${esc(f.name)}</span></a>
-        ${open ? `<div class="sub">${FOLDER_TABS.slice(1).map(([k, ic, l]) => `<a href="${tabHref(f.id, k)}" class="${r.name === k ? "on" : ""}">${icon(ic, 16)}<span>${l}</span>${k === "bills" && reminders(f.id).length ? `<span class="chip gold count">${reminders(f.id).length}</span>` : ""}</a>`).join("")}</div>` : ""}`;
-      }).join("") || `<p class="tiny faint" style="padding:4px 12px">No folders yet.</p>`}
+      ${S.ledgers.map((f) => {
+        const open = f.id === r.ledgerId;
+        return `<a href="${tabHref(f.id, "overview")}" class="${open && r.name === "overview" ? "on" : ""}">${icon("ledger")}<span>${esc(f.name)}</span></a>
+        ${open ? `<div class="sub">${LEDGER_TABS.slice(1).map(([k, ic, l]) => `<a href="${tabHref(f.id, k)}" class="${r.name === k ? "on" : ""}">${icon(ic, 16)}<span>${l}</span>${k === "bills" && reminders(f.id).length ? `<span class="chip gold count">${reminders(f.id).length}</span>` : ""}</a>`).join("")}</div>` : ""}`;
+      }).join("") || `<p class="tiny faint" style="padding:4px 12px">No ledgers yet.</p>`}
     </div>
-    <button class="theme-row" data-action="theme" aria-label="Switch light or dark mode">${icon(themeIcon(), 17)}<span>${currentTheme() === "light" ? "Dark mode" : "Light mode"}</span></button>
     <div class="me">
       ${avatar(me, 38)}
       <div class="grow"><b>${esc(me.name)}</b><p class="tiny faint">${esc(me.email)}</p></div>
@@ -252,18 +280,17 @@ function sidebar(r) {
   </nav></aside>`;
 }
 function mobileTop(r) {
-  const f = r.folderId && folder();
+  const f = r.ledgerId && ledger();
   return `<header class="mtop">
     <a href="#/">${logoMark(32)}</a>
-    <div class="grow" style="overflow:hidden">${f ? `<p class="tiny faint">Shared folder</p><b style="white-space:nowrap">${esc(f.name)}</b>` : `<span class="wordmark">Pal<b>Duo</b></span>`}</div>
+    <div class="grow" style="overflow:hidden">${f ? `<p class="tiny faint">Shared ledger</p><b style="white-space:nowrap">${esc(f.name)}</b>` : `<span class="wordmark">Pal<b>Duo</b></span>`}</div>
     ${S.myInvites.length ? `<a href="#/" class="chip gold">${icon("mail", 14)} ${S.myInvites.length}</a>` : ""}
-    <button class="b-ghost b-icon b-sm" data-action="theme" aria-label="Switch light or dark mode">${icon(themeIcon(), 18)}</button>
     <a href="#/profile" aria-label="Profile">${avatar(myInfo(), 34)}</a>
   </header>`;
 }
 function mobileNav(r) {
-  const items = r.folderId
-    ? FOLDER_TABS.map(([k, ic, l]) => [tabHref(r.folderId, k), ic, l, r.name === k])
+  const items = r.ledgerId
+    ? LEDGER_TABS.map(([k, ic, l]) => [tabHref(r.ledgerId, k), ic, l, r.name === k])
     : [["#/", "home", "Home", r.name === "home"], ["#/profile", "user", "Profile", r.name === "profile"]];
   return `<nav class="mnav" aria-label="Sections">${items.map(([h, ic, l, on]) => `<a href="${h}" class="${on ? "on" : ""}">${icon(ic, 20)}<span>${l}</span></a>`).join("")}</nav>`;
 }
@@ -271,17 +298,17 @@ function mobileNav(r) {
 /* ---------------- auth ---------------- */
 function viewAuth() {
   const signup = S.ui.authTab === "signup";
-  return `<div class="auth"><button class="b-ghost b-icon theme-fab" data-action="theme" aria-label="Switch light or dark mode" title="Light or dark mode">${icon(themeIcon(), 18)}</button><div class="bento">
+  return `<div class="auth"><div class="bento">
     <section class="card felt c7 hero">
       <div class="hero-art" aria-hidden="true"><div class="coin-big">${logoMark(380)}</div><i class="mote m1"></i><i class="mote m2"></i><i class="mote m3"></i></div>
       <div class="rise" style="--d:0">${brand(46)}</div>
       <h1 class="rise" style="--d:1">Money is easier<br><span class="shine">together.</span></h1>
       <p class="muted rise" style="--d:2;max-width:44ch;font-size:1.02rem">Paldo starts with two. PalDuo helps partners share allowances, savings, debts, and bills.</p>
       <div class="feat">
-        ${[["folder", "#facc15", "Shared folders", "Make a folder. Invite your partner or housemate."],
+        ${[["ledger", "#facc15", "Shared ledgers", "Make a ledger. Invite your partner or housemate."],
            ["sun", "#fde047", "Daily allowance", "Allowance, expenses, and what is left, for each person."],
            ["piggy", "#7fe3b8", "Savings and debt", "Save, take out, or borrow with a fixed or weekly interest."],
-           ["receipt", "#a3e635", "Expected Expenses", "Record bills and see what is due next."]].map(([ic, c, t, d], i) =>
+           ["receipt", "#a3e635", "Expected expenses", "Record bills and see what is due next."]].map(([ic, c, t, d], i) =>
           `<div class="rise" style="--d:${3 + i}">${tile(ic, c, 40)}<div><b>${t}</b><p class="small muted">${d}</p></div></div>`).join("")}
       </div>
     </section>
@@ -309,18 +336,18 @@ function viewHome() {
   const me = myInfo();
   return head(`${icon("calendar", 16)} ${esc(parse(today()).toLocaleDateString(LOCALE, { weekday: "long", month: "long", day: "numeric" }))}`,
       `${greeting()}, ${esc(me.name.split(" ")[0])}`, "",
-      `<button class="b-gold" data-action="new-folder">${icon("plus", 17)} New folder</button>`) +
+      `<button class="b-gold" data-action="new-ledger">${icon("plus", 17)} New ledger</button>`) +
   `<div class="bento">
     ${reminderCard()}
     ${S.myInvites.length ? `<section class="card gilt c12"><div class="card-h"><h3>${icon("mail", 16)} Invitations for you</h3></div>
-      <div class="list">${S.myInvites.map((iv) => `<div class="item">${tile("folder", "#facc15", 40)}
-        <div class="grow"><p class="t"><span class="muted">${esc(iv.fromName)} invited you to</span> ${esc(iv.folderName)}</p><p class="s">${esc(new Date(iv.createdAt).toLocaleString(LOCALE))}</p></div>
+      <div class="list">${S.myInvites.map((iv) => `<div class="item">${tile("ledger", "#facc15", 40)}
+        <div class="grow"><p class="t"><span class="muted">${esc(iv.fromName)} invited you to</span> ${esc(iv.ledgerName)}</p><p class="s">${esc(new Date(iv.createdAt).toLocaleString(LOCALE))}</p></div>
         <button class="b-sm b-green" data-action="accept-invite" data-id="${iv.id}">${icon("check", 16)} Accept</button>
         <button class="b-sm b-ghost" data-action="decline-invite" data-id="${iv.id}">Decline</button></div>`).join("")}</div></section>` : ""}
-    ${S.folders.map((f, i) => {
+    ${S.ledgers.map((f, i) => {
       const ids = f.members || []; const owner = f.ownerId === S.user.uid;
-      return `<a class="card folder-card ${i === 0 ? "felt" : ""} c4" href="${tabHref(f.id, "overview")}">
-        <div class="row between"><span class="fi">${icon("folder", 22)}</span>
+      return `<a class="card ledger-card ${i === 0 ? "felt" : ""} c4" href="${tabHref(f.id, "overview")}">
+        <div class="row between"><span class="fi">${icon("ledger", 22)}</span>
           <span class="chip ${owner ? "gold" : "green"}">${icon(owner ? "crown" : "user", 12)} ${owner ? "Owner" : "Member"}</span></div>
         <div><h2 style="font-size:1.35rem">${esc(f.name)}</h2><p class="small muted" style="margin-top:4px">${ids.length} ${ids.length === 1 ? "member" : "members"}</p></div>
         <div class="row between"><div class="avatars">${ids.map((u) => avatar(f.memberInfo?.[u], 32)).join("")}</div><span class="gold">${icon("arrowR", 20)}</span></div>
@@ -328,12 +355,12 @@ function viewHome() {
     }).join("")}
     <section class="card c4" style="border-style:dashed;justify-content:center">
       <span class="fi" style="background:rgba(127,227,184,.12);color:var(--g-300)">${icon("plus", 22)}</span>
-      <div><h2>New shared folder</h2></div>
-      <form data-form="new-folder" class="row"><input id="nf-name" name="name" placeholder="Our Home" required maxlength="50" aria-label="Folder name"><button class="b-gold" type="submit">Create</button></form>
+      <div><h2>New shared ledger</h2></div>
+      <form data-form="new-ledger" class="row"><input id="nf-name" name="name" placeholder="Our Home" required maxlength="50" aria-label="Ledger name"><button class="b-gold" type="submit">Create</button></form>
     </section>
-    ${!S.folders.length ? `<section class="card c8"><div class="card-h"><h3>${icon("sparkle", 16)} How to start</h3></div>
+    ${!S.ledgers.length ? `<section class="card c8"><div class="card-h"><h3>${icon("sparkle", 16)} How to start</h3></div>
       <div class="list">
-        ${[["1", "Make a folder for your home or your goal."], ["2", "Open Members and invite your partner by email."], ["3", "Each of you logs a daily allowance and expenses."]].map(([n, t]) =>
+        ${[["1", "Make a ledger for your home or your goal."], ["2", "Open Members and invite your partner by email."], ["3", "Each of you logs a daily allowance and expenses."]].map(([n, t]) =>
           `<div class="item"><span class="tile num" style="--c:#facc15;--s:32px;font-weight:700">${n}</span><span>${t}</span></div>`).join("")}
       </div>
       ${DEMO ? `<p class="small gold">Demo: invite duke@demo.palduo, then log out and sign in as Duke to accept.</p>` : ""}</section>` : ""}
@@ -358,7 +385,7 @@ function ring(pct, over) {
     <circle cx="70" cy="70" r="${r}" fill="none" stroke="url(#ringG)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(c * v) / 100} ${c}"/></svg>`;
 }
 function viewOverview() {
-  const f = folder();
+  const f = ledger();
   const { period, anchor } = S.ui;
   const { start, end } = periodRange(period, anchor);
   const exps = S.data.expenses.filter((e) => e.date >= start && e.date <= end);
@@ -402,7 +429,7 @@ function viewOverview() {
     </section>
     <section class="card c7">
       <div class="card-h"><h3>${icon("trend", 16)} ${period === "day" ? "Last 7 days" : "Spending per day"}</h3><span class="tiny faint">Average ${money(avg)} per day</span></div>
-      <div class="bars">${trend.map((t) => `<div class="b ${t.d === today() ? "now" : ""}" title="${shortDate(t.d)}: ${money(t.v)}"><i style="height:${maxV ? (t.v / maxV) * 100 : 0}%"></i><span>${lbl(t.d)}</span></div>`).join("")}</div>
+      <div class="bars">${trend.map((t, i) => `<div class="b ${t.d === today() ? "now" : ""}" title="${shortDate(t.d)}: ${money(t.v)}"><i style="height:${maxV ? (t.v / maxV) * 100 : 0}%;--i:${i}"></i><span>${lbl(t.d)}</span></div>`).join("")}</div>
     </section>
     ${per.map((p) => {
       const i = info(p.uid); const pp = p.allowance ? Math.min(100, (p.spent / p.allowance) * 100) : 0;
@@ -494,7 +521,7 @@ function savingsSummary() {
 }
 function interestText(l) {
   if (l.interestMode === "fixed") return `${money(l.rate)} fixed interest`;
-  if (l.interestMode === "weekly") return `+${num(l.rate)}% each week unpaid${l.dueDate ? ` after ${shortDate(l.dueDate)}` : ""}`;
+  if (l.interestMode === "weekly") return `+${num(l.rate)}% of the amount owed each week unpaid${l.dueDate ? ` after ${shortDate(l.dueDate)}` : ""}`;
   return "No interest";
 }
 function viewSavings() {
@@ -591,7 +618,7 @@ function syncDebtFields() {
   document.getElementById("ln-rate-lbl").textContent = mode.value === "weekly" ? "Percent per week (%)" : "Interest amount (₱)";
   rate.placeholder = mode.value === "weekly" ? "Input interest" : "Input interest";
   help.textContent = mode.value === "fixed" ? "Fixed: you set the interest in pesos. It is added one time."
-    : mode.value === "weekly" ? "Weekly: you set a percent. It is added again for each full week that the debt is not paid. The count starts on the pay-back date (or on the borrow date if it is empty)."
+    : mode.value === "weekly" ? "Weekly: you set a percent. At the end of each full week that the debt is not paid, the percent is added to the full amount owed, including past interest. The count starts on the pay-back date (or on the borrow date if it is empty)."
     : "";
 }
 
@@ -617,7 +644,7 @@ function viewBills() {
       <div class="list">${list.length ? list.map(item).join("") : empty("check", emptyText)}</div>`;
   return head(`${icon("receipt", 16)} Expected expenses`, "Bills", "") + `
   <div class="bento">
-    ${reminderCard(S.folderId)}
+    ${reminderCard(S.ledgerId)}
     <section class="card felt c3"><div class="card-h"><h3>Due this month</h3></div><span class="n-lg">${moneyHTML(dueMonth)}</span></section>
     <section class="card c3"><div class="card-h"><h3>Paid this month</h3></div><span class="n-lg green">${moneyHTML(paidMonth)}</span></section>
     <section class="card ${overdue.length ? "warn" : ""} c3"><div class="card-h"><h3>Overdue</h3>${overdue.length ? `<span class="red">${icon("alert", 16)}</span>` : ""}</div><span class="n-lg ${overdue.length ? "red" : ""}">${moneyHTML(sum(overdue, (b) => b.amount))}</span><p class="tiny faint">${overdue.length} ${overdue.length === 1 ? "bill" : "bills"}</p></section>
@@ -644,8 +671,8 @@ function viewBills() {
 
 /* ---------------- members ---------------- */
 function viewMembers() {
-  const f = folder(); const owner = f.ownerId === S.user.uid;
-  return head(`${icon("users", 16)} Members`, "People in this folder", "") + `
+  const f = ledger(); const owner = f.ownerId === S.user.uid;
+  return head(`${icon("users", 16)} Members`, "People in this ledger", "") + `
   <div class="bento">
     <section class="card c7">
       <div class="card-h"><h3>${icon("users", 16)} Members</h3><span class="chip ${memberIds().length >= MAX_MEMBERS ? "green" : ""}">${memberIds().length} of ${MAX_MEMBERS}</span></div>
@@ -657,19 +684,19 @@ function viewMembers() {
     </section>
     <section class="card gilt c5">
       <div class="card-h"><h3>${icon("mail", 16)} Invite your partner</h3></div>
-      ${memberIds().length >= MAX_MEMBERS ? `<div class="empty">${icon("users", 26)}<span>This folder is full. A folder has ${MAX_MEMBERS} members only.</span></div>`
+      ${memberIds().length >= MAX_MEMBERS ? `<div class="empty">${icon("users", 26)}<span>This ledger is full. A ledger has ${MAX_MEMBERS} members only.</span></div>`
         : S.data.sentInvites.length ? `<div class="empty">${icon("clock", 26)}<span>Waiting for ${esc(S.data.sentInvites[0].toEmail)}. Cancel the invitation to invite another person.</span></div>`
         : `<form data-form="invite" class="stack"><input id="iv-email" name="email" type="email" required placeholder="name@gmail.com" aria-label="Email"><button class="b-gold" type="submit">${icon("mail", 16)} Send invitation</button></form>
       ${DEMO ? `<p class="tiny gold">Demo: jazylle@demo.palduo or duke@demo.palduo</p>` : ""}`}
     </section>
     <section class="card c6">
-      <div class="card-h"><h3>${icon("pen", 16)} Folder name</h3></div>
-      <form data-form="rename-folder" class="row"><input id="rf-name" name="name" required maxlength="50" value="${esc(f.name)}" aria-label="Folder name"><button type="submit">Save</button></form>
+      <div class="card-h"><h3>${icon("pen", 16)} Ledger name</h3></div>
+      <form data-form="rename-ledger" class="row"><input id="rf-name" name="name" required maxlength="50" value="${esc(f.name)}" aria-label="Ledger name"><button type="submit">Save</button></form>
     </section>
     <section class="card warn c6">
-      <div class="card-h"><h3 class="red">${icon("alert", 16)} ${owner ? "Delete folder" : "Leave folder"}</h3></div>
-      <p class="small muted">${owner ? "This deletes the folder and all its records for every member." : "You lose access to this folder. Your past records stay."}</p>
-      <button class="b-danger" style="align-self:flex-start" data-action="${owner ? "delete-folder" : "leave-folder"}">${owner ? "Delete this folder" : "Leave this folder"}</button>
+      <div class="card-h"><h3 class="red">${icon("alert", 16)} ${owner ? "Delete ledger" : "Leave ledger"}</h3></div>
+      <p class="small muted">${owner ? "This deletes the ledger and all its records for every member." : "You lose access to this ledger. Your past records stay."}</p>
+      <button class="b-danger" style="align-self:flex-start" data-action="${owner ? "delete-ledger" : "leave-ledger"}">${owner ? "Delete this ledger" : "Leave this ledger"}</button>
     </section>
   </div>`;
 }
@@ -706,7 +733,7 @@ function viewProfile() {
     </section>
     <section class="card warn c8">
       <div class="card-h"><h3 class="red">${icon("alert", 16)} Delete account</h3></div>
-      <p class="small muted">This deletes your account and your profile. Folders that only you use are deleted. In shared folders, you are removed and another member becomes the owner. You cannot undo this.</p>
+      <p class="small muted">This deletes your account and your profile. Ledgers that only you use are deleted. In shared ledgers, you are removed and another member becomes the owner. You cannot undo this.</p>
       <button class="b-danger" data-action="delete-account" style="align-self:flex-start">Delete my account</button>
     </section>
   </div>`;
@@ -715,38 +742,37 @@ function viewProfile() {
 /* ================================================================== */
 /* Actions                                                             */
 /* ================================================================== */
-async function deleteFolderData(fid, invites = S.data.sentInvites) {
+async function deleteLedgerData(fid, invites = S.data.sentInvites) {
   for (const sub of ["days", "expenses", "savings", "bills"]) {
-    const docs = await B.db.list(`folders/${fid}/${sub}`);
-    await Promise.all(docs.map((d) => B.db.remove(`folders/${fid}/${sub}/${d.id}`)));
+    const docs = await B.db.list(`ledgers/${fid}/${sub}`);
+    await Promise.all(docs.map((d) => B.db.remove(`ledgers/${fid}/${sub}/${d.id}`)));
   }
-  await Promise.all(invites.filter((i) => i.folderId === fid).map((i) => B.db.remove(`invites/${i.id}`)));
-  await B.db.remove(`folders/${fid}`);
+  await Promise.all(invites.filter((i) => i.ledgerId === fid).map((i) => B.db.remove(`invites/${i.id}`)));
+  await B.db.remove(`ledgers/${fid}`);
 }
 async function updateMyInfoEverywhere(patch) {
-  await Promise.all(S.folders.map((f) => {
+  await Promise.all(S.ledgers.map((f) => {
     const data = {};
     for (const [k, v] of Object.entries(patch)) data[`memberInfo.${S.user.uid}.${k}`] = v;
-    return B.db.update(`folders/${f.id}`, data);
+    return B.db.update(`ledgers/${f.id}`, data);
   }));
 }
-async function createFolder(name) {
-  const id = await B.db.add("folders", {
+async function createLedger(name) {
+  const id = await B.db.add("ledgers", {
     name: name.trim(), ownerId: S.user.uid, members: [S.user.uid],
     memberInfo: { [S.user.uid]: { ...myInfo(), allowance: 0 } }, createdAt: Date.now(),
   });
-  location.hash = `#/f/${id}`;
+  location.hash = `#/l/${id}`;
 }
 
 const actions = {
-  theme: () => { setTheme(currentTheme() === "light" ? "dark" : "light"); render(); },
   logout: () => run(() => B.auth.signOut()).then(() => { location.hash = "#/"; }),
   "auth-tab": () => { S.ui.authTab = S.ui.authTab === "signin" ? "signup" : "signin"; render(); },
-  "new-folder": () => modal(`<div class="row">${tile("folder", "#facc15", 44)}<h2>New shared folder</h2></div>
-      <form id="nf-modal" class="stack"><input name="name" placeholder="Our Home" required maxlength="50" aria-label="Folder name">
-      <div class="row end"><button type="button" class="b-ghost" data-close>Cancel</button><button class="b-gold" type="submit">Create folder</button></div></form>`, (m) => {
+  "new-ledger": () => modal(`<div class="row">${tile("ledger", "#facc15", 44)}<h2>New shared ledger</h2></div>
+      <form id="nf-modal" class="stack"><input name="name" placeholder="Our Home" required maxlength="50" aria-label="Ledger name">
+      <div class="row end"><button type="button" class="b-ghost" data-close>Cancel</button><button class="b-gold" type="submit">Create ledger</button></div></form>`, (m) => {
     m.querySelector("[data-close]").onclick = closeModal;
-    m.querySelector("#nf-modal").onsubmit = (e) => { e.preventDefault(); const n = new FormData(e.target).get("name"); closeModal(); run(() => createFolder(n), "Folder created."); };
+    m.querySelector("#nf-modal").onsubmit = (e) => { e.preventDefault(); const n = new FormData(e.target).get("name"); closeModal(); run(() => createLedger(n), "Ledger created."); };
   }),
   async google() {
     if (B.mode !== "demo") return run(() => B.auth.signInGoogle());
@@ -798,43 +824,43 @@ const actions = {
   async "accept-invite"(el) {
     const iv = S.myInvites.find((x) => x.id === el.dataset.id);
     await run(async () => {
-      const target = await B.db.get(`folders/${iv.folderId}`).catch(() => null); // Firebase: the rules also check this
-      if (target && (target.members || []).length >= MAX_MEMBERS) throw new Error(`This folder is full. A folder has ${MAX_MEMBERS} members only.`);
-      await B.db.update(`folders/${iv.folderId}`, { members: B.db.arrayUnion(S.user.uid), [`memberInfo.${S.user.uid}`]: { ...myInfo(), allowance: 0 } });
+      const target = await B.db.get(`ledgers/${iv.ledgerId}`).catch(() => null); // Firebase: the rules also check this
+      if (target && (target.members || []).length >= MAX_MEMBERS) throw new Error(`This ledger is full. A ledger has ${MAX_MEMBERS} members only.`);
+      await B.db.update(`ledgers/${iv.ledgerId}`, { members: B.db.arrayUnion(S.user.uid), [`memberInfo.${S.user.uid}`]: { ...myInfo(), allowance: 0 } });
       await B.db.remove(`invites/${iv.id}`);
-    }, `You joined ${iv.folderName}.`);
+    }, `You joined ${iv.ledgerName}.`);
   },
   "decline-invite": (el) => run(() => B.db.remove(`invites/${el.dataset.id}`), "Invitation declined."),
   "cancel-invite": (el) => run(() => B.db.remove(`invites/${el.dataset.id}`), "Invitation cancelled."),
   async "remove-member"(el) {
-    if (!await confirmBox({ title: `Remove ${info(el.dataset.id).name}?`, text: "They lose access to this folder.", okText: "Remove", danger: true })) return;
-    run(() => B.db.update(`folders/${S.folderId}`, { members: B.db.arrayRemove(el.dataset.id) }), "Member removed.");
+    if (!await confirmBox({ title: `Remove ${info(el.dataset.id).name}?`, text: "They lose access to this ledger.", okText: "Remove", danger: true })) return;
+    run(() => B.db.update(`ledgers/${S.ledgerId}`, { members: B.db.arrayRemove(el.dataset.id) }), "Member removed.");
   },
-  async "leave-folder"() {
-    if (!await confirmBox({ title: "Leave this folder?", text: "You need a new invitation to come back.", okText: "Leave", danger: true })) return;
-    const fid = S.folderId; location.hash = "#/";
-    run(() => B.db.update(`folders/${fid}`, { members: B.db.arrayRemove(S.user.uid) }), "You left the folder.");
+  async "leave-ledger"() {
+    if (!await confirmBox({ title: "Leave this ledger?", text: "You need a new invitation to come back.", okText: "Leave", danger: true })) return;
+    const fid = S.ledgerId; location.hash = "#/";
+    run(() => B.db.update(`ledgers/${fid}`, { members: B.db.arrayRemove(S.user.uid) }), "You left the ledger.");
   },
-  async "delete-folder"() {
-    const f = folder(); const invites = S.data.sentInvites;
-    if (!await confirmBox({ title: `Delete ${f.name}?`, text: "All expenses, savings, and bills in this folder are deleted for every member.", okText: "Delete folder", danger: true, typeWord: "DELETE" })) return;
+  async "delete-ledger"() {
+    const f = ledger(); const invites = S.data.sentInvites;
+    if (!await confirmBox({ title: `Delete ${f.name}?`, text: "All expenses, savings, and bills in this ledger are deleted for every member.", okText: "Delete ledger", danger: true, typeWord: "DELETE" })) return;
     location.hash = "#/";
-    run(() => deleteFolderData(f.id, invites), "Folder deleted.");
+    run(() => deleteLedgerData(f.id, invites), "Ledger deleted.");
   },
   "remove-photo": () => run(async () => { await B.db.update(`users/${S.user.uid}`, { photo: "" }); await updateMyInfoEverywhere({ photo: "" }); }, "Photo removed."),
   async "delete-account"() {
     if (!await confirmBox({ title: "Delete your account?", text: "Your account and profile are deleted for good.", okText: "Delete my account", danger: true, typeWord: "DELETE" })) return;
     await run(async () => {
       const uid = S.user.uid;
-      for (const f of S.folders) {
+      for (const f of S.ledgers) {
         const others = (f.members || []).filter((m) => m !== uid);
         if (!others.length) {
-          S.folderId = f.id;
-          await deleteFolderData(f.id, []);
+          S.ledgerId = f.id;
+          await deleteLedgerData(f.id, []);
         } else {
           const patch = { members: B.db.arrayRemove(uid) };
           if (f.ownerId === uid) patch.ownerId = others[0];
-          await B.db.update(`folders/${f.id}`, patch);
+          await B.db.update(`ledgers/${f.id}`, patch);
         }
       }
       await Promise.all(S.myInvites.map((i) => B.db.remove(`invites/${i.id}`)));
@@ -848,11 +874,11 @@ const actions = {
 const forms = {
   signin: (fd) => B.auth.signInEmail(fd.get("email").trim(), fd.get("pw")),
   signup: (fd) => B.auth.signUpEmail(fd.get("name").trim(), fd.get("email").trim(), fd.get("pw")),
-  "new-folder": (fd) => createFolder(fd.get("name")),
+  "new-ledger": (fd) => createLedger(fd.get("name")),
   async allowance(fd) {
     const v = num(fd.get("allowance"));
     await B.db.set(fpath(`days/${S.ui.dailyDate}_${S.user.uid}`), { uid: S.user.uid, date: S.ui.dailyDate, allowance: v });
-    if (fd.get("def")) await B.db.update(`folders/${S.folderId}`, { [`memberInfo.${S.user.uid}.allowance`]: v });
+    if (fd.get("def")) await B.db.update(`ledgers/${S.ledgerId}`, { [`memberInfo.${S.user.uid}.allowance`]: v });
     toast(fd.get("def") ? "Saved as your daily allowance." : "Allowance saved.");
   },
   expense: (fd) => B.db.add(fpath("expenses"), {
@@ -886,15 +912,15 @@ const forms = {
   }).then(() => toast("Bill added.")),
   async invite(fd) {
     const email = fd.get("email").trim().toLowerCase();
-    const f = folder();
-    if (email === S.user.email) throw new Error("You are already in this folder.");
-    if (f.members.length >= MAX_MEMBERS) throw new Error(`This folder is full. A folder has ${MAX_MEMBERS} members only.`);
+    const f = ledger();
+    if (email === S.user.email) throw new Error("You are already in this ledger.");
+    if (f.members.length >= MAX_MEMBERS) throw new Error(`This ledger is full. A ledger has ${MAX_MEMBERS} members only.`);
     if (S.data.sentInvites.length + f.members.length >= MAX_MEMBERS) throw new Error("You already invited a partner. Cancel that invitation first.");
     if (Object.entries(f.memberInfo || {}).some(([k, m]) => f.members.includes(k) && m.email === email)) throw new Error("This person is already a member.");
-    await B.db.set(`invites/${f.id}_${email}`, { folderId: f.id, folderName: f.name, toEmail: email, fromUid: S.user.uid, fromName: myInfo().name, createdAt: Date.now() });
+    await B.db.set(`invites/${f.id}_${email}`, { ledgerId: f.id, ledgerName: f.name, toEmail: email, fromUid: S.user.uid, fromName: myInfo().name, createdAt: Date.now() });
     toast(`Invitation sent to ${email}.`);
   },
-  "rename-folder": (fd) => B.db.update(`folders/${S.folderId}`, { name: fd.get("name").trim() }).then(() => toast("Folder name saved.")),
+  "rename-ledger": (fd) => B.db.update(`ledgers/${S.ledgerId}`, { name: fd.get("name").trim() }).then(() => toast("Ledger name saved.")),
   async username(fd) {
     const name = fd.get("name").trim();
     await B.auth.updateProfile({ displayName: name });
@@ -926,7 +952,7 @@ document.addEventListener("submit", async (e) => {
   const clearIds = [...form.querySelectorAll("input[id]:not([type=date]):not([type=checkbox]), textarea[id]")].map((i) => i.id);
   const ok = await run(() => forms[form.dataset.form](new FormData(form), form));
   if (btn) btn.disabled = false;
-  if (ok && !["allowance", "username", "rename-folder", "signin", "signup"].includes(form.dataset.form)) {
+  if (ok && !["allowance", "username", "rename-ledger", "signin", "signup"].includes(form.dataset.form)) {
     clearIds.forEach((id) => { const el = document.getElementById(id); if (el) el.value = ""; });
   }
 });

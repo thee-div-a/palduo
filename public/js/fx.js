@@ -31,7 +31,7 @@
   document.body.append(halo, dot);
   let x = -100, y = -100, hx = -100, hy = -100, running = false;
   const TEXT = "input:not([type=date]):not([type=checkbox]):not([type=file]):not([type=range]), textarea, [contenteditable=true]";
-  const LINK = "a, button, label, select, [data-action], input[type=date], input[type=checkbox], .folder-card";
+  const LINK = "a, button, label, select, [data-action], input[type=date], input[type=checkbox], .ledger-card";
   function loop() {
     hx += (x - hx) * (calm.matches ? 1 : 0.2);
     hy += (y - hy) * (calm.matches ? 1 : 0.2);

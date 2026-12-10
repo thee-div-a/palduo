@@ -67,35 +67,35 @@ function relDay(s) {
 /* ---------- debt (loan from savings) ---------- */
 // loan: { amount, date, interestMode: "none"|"fixed"|"weekly", rate, dueDate? }
 // fixed  : "rate" is a peso amount. It is added one time.
-// weekly : "rate" is a percent of the amount. It is added for each full week it stays unpaid,
-//          counted from the due date (or from the borrow date if no due date).
-function interestAt(loan, onDate) {
-  const rate = num(loan.rate) / 100;
-  if (loan.interestMode === "fixed") return num(loan.rate);
-  if (loan.interestMode === "weekly") {
-    const from = loan.dueDate || loan.date;
-    const weeks = Math.max(0, Math.floor(daysBetween(from, onDate) / 7));
-    return num(loan.amount * rate * weeks);
-  }
-  return 0;
-}
+// weekly : "rate" is a percent. At the end of each full week that the debt stays unpaid,
+//          the percent is added to the whole amount still owed (compound interest).
+//          Weeks count from the due date (or from the borrow date if no due date).
+//          A payment lowers the amount owed, so later interest is on the smaller amount.
 function loanStatus(loan, repayments) {
   const reps = repayments.slice().sort((a, b) => (a.date + a.createdAt).localeCompare(b.date + b.createdAt));
-  let paid = 0;
+  const weekly = loan.interestMode === "weekly" && num(loan.rate) > 0;
+  const rate = num(loan.rate) / 100;
+  const from = loan.dueDate || loan.date;
+  let interest = loan.interestMode === "fixed" ? num(loan.rate) : 0;
+  let balance = num(num(loan.amount) + interest);
+  let paid = 0, k = 1;
+  // add the weekly interest for each week end on or before "upTo"
+  const grow = (upTo) => {
+    if (!weekly) return;
+    while (addDays(from, k * 7) <= upTo) {
+      const add = num(balance * rate);
+      balance = num(balance + add); interest = num(interest + add); k++;
+    }
+  };
   for (const r of reps) {
+    grow(r.date);
     paid = num(paid + num(r.amount));
-    const due = num(loan.amount + interestAt(loan, r.date));
-    if (paid >= due) return { paid, interest: interestAt(loan, r.date), total: due, balance: 0, settled: true, settledOn: r.date };
+    balance = num(balance - num(r.amount));
+    if (balance <= 0.004) return { paid, interest, total: num(num(loan.amount) + interest), balance: 0, settled: true, settledOn: r.date };
   }
-  const interest = interestAt(loan, today());
-  const total = num(loan.amount + interest);
-  let nextIncrease = null;
-  if (loan.interestMode === "weekly" && num(loan.rate) > 0) {
-    const from = loan.dueDate || loan.date;
-    const weeks = Math.max(0, Math.floor(daysBetween(from, today()) / 7));
-    nextIncrease = daysBetween(from, today()) < 0 ? addDays(from, 7) : addDays(from, (weeks + 1) * 7);
-  }
-  return { paid, interest, total, balance: num(total - paid), settled: false, nextIncrease };
+  grow(today());
+  const nextIncrease = weekly ? addDays(from, k * 7) : null;
+  return { paid, interest, total: num(num(loan.amount) + interest), balance, settled: false, nextIncrease };
 }
 
 /* ---------- misc ---------- */
