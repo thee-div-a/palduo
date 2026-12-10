@@ -2,16 +2,16 @@
 
 PalDuo is a website for people who manage money together, for example couples or housemates.
 
-- Green and yellow color palette, glassmorphism and bento layout.
 - Sign in with Google (or email and password).
 - Shared folders. You can invite other users by email.
 - Overview by day, week, and month.
 - Daily Expenses: allowance for the day, expenses (category, amount), amount left.
-- Savings Tracker: add savings, take out, and utang (debt) from savings with interest.
+- Savings Tracker: add savings, take out, and debt from savings with interest. Each debt has a borrower name.
   - **Fixed amount:** you set the interest in pesos. It is added one time. ₱1,000 + ₱50 = ₱1,050.
-  - **Weekly percent:** you set a percent. It is added again for each full week that the utang is not paid. The count starts on the pay-back date (or on the borrow date if you do not set a pay-back date). ₱1,000 at 2% unpaid for 3 weeks = ₱1,060.
-- Bill reminders 3 days before each due date (see below).
+  - **Weekly percent:** you set a percent. It is added again for each full week that the debt is not paid.
+    The count starts on the pay-back date (or on the borrow date if you do not set one). ₱1,000 at 2%, 3 weeks unpaid = ₱1,060.
 - Expected Expenses: bills (the category is the bill name) with due date, repeat (weekly, monthly, yearly), and who pays.
+- Bill reminders 3 days before each due date.
 - Profile: change photo, username, password. Log out. Delete account.
 
 The site is plain HTML, CSS, and JavaScript. It has no build step.
@@ -22,14 +22,18 @@ The backend is **Firebase** (Authentication + Cloud Firestore). The free Spark p
 ```
 public/index.html        Page shell (double-click to open)
 public/logo.svg          Logo and favicon
-public/js/icons.js       Icon set and logo drawing
 public/css/styles.css    Design
 public/js/config.js      Firebase keys, currency, categories  <-- you edit this
 public/js/backend.js     Firebase and demo backends
 public/js/app.js         Screens and actions
-public/js/utils.js       Dates, money, utang interest
+public/js/utils.js       Dates, money, debt interest
+public/js/icons.js       Icon set and logo drawing
+public/js/fx.js          Glowing cursor and card border glow
+brand/                   Logo files and previews
 firestore.rules          Database security rules
 firebase.json            Firebase Hosting and Firestore settings
+start-windows.bat        Starts a local server (Windows)
+start-mac-linux.sh       Starts a local server (Mac, Linux)
 ```
 
 ## Run it now (no setup)
@@ -37,14 +41,15 @@ firebase.json            Firebase Hosting and Firestore settings
 PalDuo works at once in **demo mode**. You do not need Firebase for this.
 
 - **Fastest:** double-click `public/index.html`. It opens in your browser.
-- **With a local server** (needed later for real Google sign-in):
+- **With a local server** (needed later for real Google sign-in and browser alerts):
   - Windows: double-click `start-windows.bat`
   - Mac or Linux: run `./start-mac-linux.sh`
   - Then open `http://localhost:8080`. (Python 3 or Node.js must be installed.)
 
 In demo mode, sign-in is simulated and the data stays only in this browser (localStorage).
-To test two people, sign in as Alex, make a folder, and invite `sam@demo.palduo`.
-Then log out, sign in as Sam, and accept the invitation.
+The demo accounts are **Jazylle** (`jazylle@demo.palduo`) and **Duke** (`duke@demo.palduo`).
+To test two people, sign in as Jazylle, make a folder, and invite `duke@demo.palduo`.
+Then log out, sign in as Duke, and accept the invitation.
 
 Demo mode starts when `apiKey` in `public/js/config.js` is empty.
 
@@ -54,7 +59,7 @@ PalDuo reminds you when a bill is due in 3 days or less, or is overdue. It remin
 
 - In the app: a "Bill reminders" card on Home, Overview, and Bills, a count in the sidebar, and a short message when you open PalDuo.
 - Browser alerts: click **Turn on browser alerts** and allow notifications. PalDuo then shows one alert per bill per day. It checks again every hour while PalDuo is open (also in a background tab).
-- Limit: when PalDuo is fully closed, no alert comes. Alerts to a closed browser or phone need a server: Firebase Cloud Functions + Firebase Cloud Messaging (Blaze plan), or a daily email service. This is not included yet.
+- Limit: when PalDuo is fully closed, no alert comes. Alerts to a closed browser or phone need a server: Firebase Cloud Functions + Firebase Cloud Messaging (Blaze plan). This is not included yet.
 - Browser alerts need `http://localhost` or `https://`. They do not work when you double-click `index.html`. The in-app reminders work everywhere.
 - To change 3 days, edit `REMIND_DAYS` in `public/js/app.js`.
 
@@ -64,136 +69,28 @@ The logo is `public/logo.svg` (also drawn in `public/js/icons.js`). Preview: `br
 It is a thick gold coin that stands on its edge. Two faces that look at each other are cut through it,
 so the coin is two halves that make one whole. Other concepts are in `brand/concepts/`.
 
-- Green and yellow color palette, glassmorphism and bento layout.
-- Sign in with Google (or email and password).
-- Shared folders. You can invite other users by email.
-- Overview by day, week, and month.
-- Daily Expenses: allowance for the day, expenses (category, amount), amount left.
-- Savings Tracker: add savings, take out, and utang (debt) from savings with interest.
-  - **Fixed amount:** you set the interest in pesos. It is added one time. ₱1,000 + ₱50 = ₱1,050.
-  - **Weekly percent:** you set a percent. It is added again for each full week that the utang is not paid. The count starts on the pay-back date (or on the borrow date if you do not set a pay-back date). ₱1,000 at 2% unpaid for 3 weeks = ₱1,060.
-- Bill reminders 3 days before each due date (see below).
-- Expected Expenses: bills (the category is the bill name) with due date, repeat (weekly, monthly, yearly), and who pays.
-- Profile: change photo, username, password. Log out. Delete account.
-
-The site is plain HTML, CSS, and JavaScript. It has no build step.
-The backend is **Firebase** (Authentication + Cloud Firestore). The free Spark plan is sufficient.
-
-## Files
-
-```
-public/index.html        Page shell (double-click to open)
-public/logo.svg          Logo and favicon
-public/js/icons.js       Icon set and logo drawing
-public/css/styles.css    Design
-public/js/config.js      Firebase keys, currency, categories  <-- you edit this
-public/js/backend.js     Firebase and demo backends
-public/js/app.js         Screens and actions
-public/js/utils.js       Dates, money, utang interest
-firestore.rules          Database security rules
-firebase.json            Firebase Hosting and Firestore settings
-```
-
-## Run it now (no setup)
-
-PalDuo works at once in **demo mode**. You do not need Firebase for this.
-
-- **Fastest:** double-click `public/index.html`. It opens in your browser.
-- **With a local server** (needed later for real Google sign-in):
-  - Windows: double-click `start-windows.bat`
-  - Mac or Linux: run `./start-mac-linux.sh`
-  - Then open `http://localhost:8080`. (Python 3 or Node.js must be installed.)
-
-In demo mode, sign-in is simulated and the data stays only in this browser (localStorage).
-To test two people, sign in as Alex, make a folder, and invite `sam@demo.palduo`.
-Then log out, sign in as Sam, and accept the invitation.
-
-Demo mode starts when `apiKey` in `public/js/config.js` is empty.
-
-## Bill reminders
-
-PalDuo reminds you when a bill is due in 3 days or less, or is overdue. It reminds every member of the folder.
-
-- In the app: a "Bill reminders" card on Home, Overview, and Bills, a count in the sidebar, and a short message when you open PalDuo.
-- Browser alerts: click **Turn on browser alerts** and allow notifications. PalDuo then shows one alert per bill per day. It checks again every hour while PalDuo is open (also in a background tab).
-- Limit: when PalDuo is fully closed, no alert comes. Alerts to a closed browser or phone need a server: Firebase Cloud Functions + Firebase Cloud Messaging (Blaze plan), or a daily email service. This is not included yet.
-- Browser alerts need `http://localhost` or `https://`. They do not work when you double-click `index.html`. The in-app reminders work everywhere.
-- To change 3 days, edit `REMIND_DAYS` in `public/js/app.js`.
-
-## Brand
-
-The logo is `public/logo.svg` (also drawn in `public/js/icons.js`). Preview: `brand/logo-preview.png`.
-It is a coin with a rim. A thin cut splits the face of the coin into two halves.
-The cut is the outline of two faces that look at each other. Each half is one person, and together they make one coin.
-It is flat and uses one color, so it stays clear from a 16px browser icon to a large sign. Use gold on green, or green on cream.
-
-- Green and yellow color palette, glassmorphism and bento layout.
-- Sign in with Google (or email and password).
-- Shared folders. You can invite other users by email.
-- Overview by day, week, and month.
-- Daily Expenses: allowance for the day, expenses (category, amount), amount left.
-- Savings Tracker: add savings, take out, and utang (debt) from savings with interest.
-  - **Fixed amount:** you set the interest in pesos. It is added one time. ₱1,000 + ₱50 = ₱1,050.
-  - **Weekly percent:** you set a percent. It is added again for each full week that the utang is not paid. The count starts on the pay-back date (or on the borrow date if you do not set a pay-back date). ₱1,000 at 2% unpaid for 3 weeks = ₱1,060.
-- Bill reminders 3 days before each due date (see below).
-- Expected Expenses: bills (the category is the bill name) with due date, repeat (weekly, monthly, yearly), and who pays.
-- Profile: change photo, username, password. Log out. Delete account.
-
-The site is plain HTML, CSS, and JavaScript. It has no build step.
-The backend is **Firebase** (Authentication + Cloud Firestore). The free Spark plan is sufficient.
-
-## Files
-
-```
-public/index.html        Page shell (double-click to open)
-public/logo.svg          Logo and favicon
-public/js/icons.js       Icon set and logo drawing
-public/css/styles.css    Design
-public/js/config.js      Firebase keys, currency, categories  <-- you edit this
-public/js/backend.js     Firebase and demo backends
-public/js/app.js         Screens and actions
-public/js/utils.js       Dates, money, utang interest
-firestore.rules          Database security rules
-firebase.json            Firebase Hosting and Firestore settings
-```
-
-## Run it now (no setup)
-
-PalDuo works at once in **demo mode**. You do not need Firebase for this.
-
-- **Fastest:** double-click `public/index.html`. It opens in your browser.
-- **With a local server** (needed later for real Google sign-in):
-  - Windows: double-click `start-windows.bat`
-  - Mac or Linux: run `./start-mac-linux.sh`
-  - Then open `http://localhost:8080`. (Python 3 or Node.js must be installed.)
-
-In demo mode, sign-in is simulated and the data stays only in this browser (localStorage).
-To test two people, sign in as Alex, make a folder, and invite `sam@demo.palduo`.
-Then log out, sign in as Sam, and accept the invitation.
-
-Demo mode starts when `apiKey` in `public/js/config.js` is empty.
-
-## Bill reminders
-
-PalDuo reminds you when a bill is due in 3 days or less, or is overdue. It reminds every member of the folder.
-
-- In the app: a "Bill reminders" card on Home, Overview, and Bills, a count in the sidebar, and a short message when you open PalDuo.
-- Browser alerts: click **Turn on browser alerts** and allow notifications. PalDuo then shows one alert per bill per day. It checks again every hour while PalDuo is open (also in a background tab).
-- Limit: when PalDuo is fully closed, no alert comes. Alerts to a closed browser or phone need a server: Firebase Cloud Functions + Firebase Cloud Messaging (Blaze plan), or a daily email service. This is not included yet.
-- Browser alerts need `http://localhost` or `https://`. They do not work when you double-click `index.html`. The in-app reminders work everywhere.
-- To change 3 days, edit `REMIND_DAYS` in `public/js/app.js`.
-
-## Brand
-
-The logo is `public/logo.svg` (also drawn in `public/js/icons.js`).
-It is a gold coin. On its green face, two people face each other, like the portraits on old coins.
-A small spark sits between them: the goal they share. The space between their faces makes a cup shape,
-so the coin also "holds" what they build together.
-
-- Green `#062a1c` / `#1fa06a` / `#34c38a` (prosperity)
-- Gold `#facc15` / `#fde047` (accent)
+- Deep emerald `#07150f` / `#179468` / `#2fbf8a` (prosperity)
+- Soft brass gold `#e6bd57` / `#f0d083` (accent)
+- Effects: card borders glow where the mouse is; a soft gold cursor follows the mouse. Touch screens and "reduce motion" keep the normal cursor. Text fields keep the normal text cursor. Scrollbars are hidden, but scrolling still works.
 - Fonts: Outfit (titles and numbers), Plus Jakarta Sans (text). Without internet, the page uses system fonts.
 - Icons: hand-made inline SVG in `public/js/icons.js`. No emoji, no icon download.
+
+## Put the project on GitHub
+
+Open a terminal in the `palduo` folder (the folder with this README), then run:
+
+```
+git init
+git add .
+git commit -m "PalDuo first version"
+git branch -M main
+git remote add origin https://github.com/<your-user>/palduo.git
+git push -u origin main
+```
+
+If `git remote add` says "remote origin already exists", skip that line.
+The `.gitignore` keeps logs, `node_modules`, `.env` files, and zip files out of the repository.
+Note: the Firebase web keys in `public/js/config.js` are not secret. Firestore security rules protect the data.
 
 ## Set up Firebase (real Google sign-in and shared data)
 

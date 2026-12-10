@@ -1,0 +1,23 @@
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.vscode/
+.idea/
+
+# Node / Firebase CLI
+node_modules/
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+*.log
+
+# Secrets (never commit these)
+.env
+.env.*
+service-account*.json
+
+# Archives
+*.zip

@@ -212,7 +212,7 @@ function render() {
     if (el) { if (el.type === "checkbox") el.checked = v; else el.value = v; }
   }
   if (focusId) document.getElementById(focusId)?.focus();
-  syncUtangFields();
+  syncDebtFields();
 }
 
 const FOLDER_TABS = [["overview", "overview", "Overview"], ["daily", "sun", "Daily"], ["savings", "piggy", "Savings"], ["bills", "receipt", "Bills"], ["members", "users", "Members"]];
@@ -261,22 +261,21 @@ function mobileNav(r) {
 function viewAuth() {
   const signup = S.ui.authTab === "signup";
   return `<div class="auth"><div class="bento">
-    <section class="card felt c7 r2 hero">
+    <section class="card felt c7 hero">
       <div class="coin-big">${logoMark(380)}</div>
       ${brand(46)}
       <h1>Money is easier<br><span>together.</span></h1>
-      <p class="muted" style="max-width:44ch;font-size:1.02rem;position:relative">One shared place for couples and housemates. Set a daily allowance, log what you spend, grow your savings, and pay every bill on time.</p>
+      <p class="muted" style="max-width:44ch;font-size:1.02rem;position:relative">Paldo starts with two. PalDuo helps partners share allowances, savings, debts, and bills.</p>
       <div class="feat">
         ${[["folder", "#facc15", "Shared folders", "Make a folder. Invite your partner or housemate."],
            ["sun", "#fde047", "Daily allowance", "Allowance, expenses, and what is left, for each person."],
-           ["piggy", "#7fe3b8", "Savings and utang", "Save, take out, or borrow with a fixed or weekly rate."],
+           ["piggy", "#7fe3b8", "Savings and debt", "Save, take out, or borrow with a fixed or weekly interest."],
            ["receipt", "#a3e635", "Expected expenses", "Record bills and see what is due next."]].map(([ic, c, t, d]) =>
           `<div>${tile(ic, c, 40)}<div><b>${t}</b><p class="small muted">${d}</p></div></div>`).join("")}
       </div>
     </section>
     <section class="card c5" style="padding:28px;gap:16px">
-      <div><h2 style="font-size:1.5rem">${signup ? "Create your account" : "Welcome back"}</h2>
-        <p class="small muted" style="margin-top:4px">${signup ? "It takes less than a minute." : "Sign in to open your shared folders."}</p></div>
+      <div><h2 style="font-size:1.5rem">${signup ? "Create your account" : "Welcome back"}</h2></div>
       ${DEMO ? `<div class="note">${icon("sparkle", 16)}<span><b>Demo mode.</b> Firebase is not set up yet, so sign-in is simulated. Data stays in this browser only.</span></div>` : ""}
       <button class="b-google" data-action="google">
         <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
@@ -291,15 +290,6 @@ function viewAuth() {
       <p class="small muted" style="text-align:center">${signup ? "Do you have an account?" : "New to PalDuo?"}
         <a href="#" data-action="auth-tab" class="gold" style="font-weight:700">${signup ? "Sign in" : "Create an account"}</a></p>
     </section>
-    <section class="card gilt c5">
-      <div class="card-h"><h3>${icon("sun", 16)} A day in PalDuo</h3><span class="tiny faint">Example</span></div>
-      <div class="trio">
-        <div class="well"><span class="label">Allowance</span><span class="n-md">${moneyHTML(500)}</span></div>
-        <div class="well"><span class="label">Spent</span><span class="n-md">${moneyHTML(320)}</span></div>
-        <div class="well"><span class="label">Left</span><span class="n-md gold">${moneyHTML(180)}</span></div>
-      </div>
-      <div class="meter"><i style="width:64%"></i></div>
-    </section>
   </div></div>`;
 }
 
@@ -307,7 +297,7 @@ function viewAuth() {
 function viewHome() {
   const me = myInfo();
   return head(`${icon("calendar", 16)} ${esc(parse(today()).toLocaleDateString(LOCALE, { weekday: "long", month: "long", day: "numeric" }))}`,
-      `${greeting()}, ${esc(me.name.split(" ")[0])}`, "Open a shared folder, or make a new one.",
+      `${greeting()}, ${esc(me.name.split(" ")[0])}`, "",
       `<button class="b-gold" data-action="new-folder">${icon("plus", 17)} New folder</button>`) +
   `<div class="bento">
     ${reminderCard()}
@@ -327,15 +317,15 @@ function viewHome() {
     }).join("")}
     <section class="card c4" style="border-style:dashed;justify-content:center">
       <span class="fi" style="background:rgba(127,227,184,.12);color:var(--g-300)">${icon("plus", 22)}</span>
-      <div><h2>New shared folder</h2><p class="small muted" style="margin-top:4px">For example: Our Home, Condo Mates, Wedding Fund.</p></div>
-      <form data-form="new-folder" class="row"><input id="nf-name" name="name" placeholder="Folder name" required maxlength="50" aria-label="Folder name"><button class="b-gold" type="submit">Create</button></form>
+      <div><h2>New shared folder</h2></div>
+      <form data-form="new-folder" class="row"><input id="nf-name" name="name" placeholder="Our Home" required maxlength="50" aria-label="Folder name"><button class="b-gold" type="submit">Create</button></form>
     </section>
     ${!S.folders.length ? `<section class="card c8"><div class="card-h"><h3>${icon("sparkle", 16)} How to start</h3></div>
       <div class="list">
         ${[["1", "Make a folder for your home or your goal."], ["2", "Open Members and invite your partner by email."], ["3", "Each of you logs a daily allowance and expenses."]].map(([n, t]) =>
           `<div class="item"><span class="tile num" style="--c:#facc15;--s:32px;font-weight:700">${n}</span><span>${t}</span></div>`).join("")}
       </div>
-      ${DEMO ? `<p class="small gold">Demo: invite sam@demo.palduo, then log out and sign in as Sam to accept.</p>` : ""}</section>` : ""}
+      ${DEMO ? `<p class="small gold">Demo: invite duke@demo.palduo, then log out and sign in as Duke to accept.</p>` : ""}</section>` : ""}
   </div>`;
 }
 
@@ -419,7 +409,7 @@ function viewOverview() {
     <a class="card gilt c3" href="${tabHref(f.id, "savings")}">
       <div class="card-h"><h3>${icon("piggy", 16)} Savings</h3><span class="gold">${icon("arrowR", 16)}</span></div>
       <span class="n-lg">${moneyHTML(sv.balance)}</span>
-      <p class="small muted">Open utang <b class="num gold">${money(sv.openUtang)}</b></p>
+      <p class="small muted">Open debt <b class="num gold">${money(sv.openDebt)}</b></p>
     </a>
     <a class="card c3" href="${tabHref(f.id, "bills")}">
       <div class="card-h"><h3>${icon("receipt", 16)} Bills due</h3><span class="gold">${icon("arrowR", 16)}</span></div>
@@ -448,7 +438,7 @@ function viewDaily() {
       <input type="date" id="daily-date" value="${d}" style="width:auto" data-change="daily-date" aria-label="Date">
       <button class="b-icon" data-action="day-shift" data-d="1" aria-label="Next day">${icon("chevR")}</button>
       <button class="b-sm b-ghost" data-action="day-today">Today</button></div>`;
-  return head(`${icon("sun", 16)} Daily expenses`, d === today() ? "Today" : esc(prettyDate(d)), "Set your allowance. Log what you spend. See what is left.", nav) +
+  return head(`${icon("sun", 16)} Daily Expenses`, d === today() ? "Today" : esc(prettyDate(d)), "", nav) +
   `<div class="bento">${ids.map((uid) => {
     const me = uid === S.user.uid; const i = info(uid);
     const allowance = allowanceFor(uid, d);
@@ -470,22 +460,24 @@ function viewDaily() {
         <form data-form="expense" class="fgrid" style="border-top:1px solid var(--line);padding-top:14px">
           <label>Category<select id="ex-cat" name="category">${EXPENSE_CATEGORIES.map((c) => `<option>${esc(c)}</option>`).join("")}</select></label>
           <label>Amount<input id="ex-amt" name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00" inputmode="decimal"></label>
-          <label>Note<input id="ex-note" name="note" maxlength="80" placeholder="For example: lunch"></label>
+          <label>Note<input id="ex-note" name="note" maxlength="80" placeholder="Lunch"></label>
           <button class="b-gold" type="submit">${icon("plus", 16)} Add expense</button></form>` : ""}
       <div class="list">${list.length ? list.map((e) => expenseItem(e, me)).join("") : empty("receipt", me ? "No expenses for this day yet." : "No expenses for this day.")}</div>
     </section>`;
   }).join("")}</div>`;
 }
 
-/* ---------------- savings & utang ---------------- */
+/* ---------------- savings & debt ---------------- */
+const memberByName = (n) => memberIds().map(info).find((i) => i.name?.toLowerCase() === String(n).toLowerCase());
+const borrowerOf = (l) => (l.borrower || "").trim() || info(l.uid).name;
 function savingsSummary() {
   const s = S.data.savings;
   const t = (type) => sum(s.filter((x) => x.type === type), (x) => x.amount);
-  const loans = s.filter((x) => x.type === "loan").map((l) => ({ ...l, st: loanStatus(l, s.filter((r) => r.type === "repay" && r.loanId === l.id)) }));
+  const loans = s.filter((x) => x.type === "loan").map((l) => ({ ...l, who: borrowerOf(l), st: loanStatus(l, s.filter((r) => r.type === "repay" && r.loanId === l.id)) }));
   return {
     deposits: t("deposit"), withdrawals: t("withdraw"),
     balance: num(t("deposit") + t("repay") - t("withdraw") - t("loan")),
-    loans, openUtang: sum(loans.filter((l) => !l.st.settled), (l) => l.st.balance),
+    loans, openDebt: sum(loans.filter((l) => !l.st.settled), (l) => l.st.balance),
     interestEarned: sum(loans, (l) => Math.max(0, Math.min(l.st.paid, l.st.total) - l.amount)),
   };
 }
@@ -498,10 +490,10 @@ function viewSavings() {
   const sv = savingsSummary();
   const tab = S.ui.saveTab;
   const ids = memberIds();
-  const TYPE = { deposit: ["in", "#7fe3b8", "Saved", "green", "+"], withdraw: ["out", "#ff8a7a", "Took out", "red", "−"], loan: ["coins", "#facc15", "Utang", "gold", "−"], repay: ["check", "#7fe3b8", "Paid utang", "green", "+"] };
+  const TYPE = { deposit: ["in", "#7fe3b8", "Saved", "green", "+"], withdraw: ["out", "#ff8a7a", "Took out", "red", "−"], loan: ["coins", "#facc15", "Debt", "gold", "−"], repay: ["check", "#7fe3b8", "Paid debt", "green", "+"] };
   const history = S.data.savings.slice().sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt));
   const open = sv.loans.filter((l) => !l.st.settled).length;
-  return head(`${icon("piggy", 16)} Savings tracker`, "Savings", "Save together. Take out, or borrow as utang with interest.") + `
+  return head(`${icon("piggy", 16)} Savings Tracker`, "Savings", "") + `
   <div class="bento">
     <section class="card felt c5 r2">
       <div class="card-h"><h3>Shared balance</h3><span class="chip green">${icon("users", 12)} ${ids.length} saving</span></div>
@@ -509,9 +501,15 @@ function viewSavings() {
       <div class="list">
         <div class="item">${tile("in", "#7fe3b8", 34)}<span class="grow">Total saved</span><b class="amt green">${money(sv.deposits)}</b></div>
         <div class="item">${tile("out", "#ff8a7a", 34)}<span class="grow">Taken out</span><b class="amt red">−${money(sv.withdrawals)}</b></div>
-        <div class="item">${tile("coins", "#facc15", 34)}<span class="grow">Open utang</span><b class="amt gold">${money(sv.openUtang)}</b></div>
+        <div class="item">${tile("coins", "#facc15", 34)}<span class="grow">Open debt</span><b class="amt gold">${money(sv.openDebt)}</b></div>
         <div class="item">${tile("percent", "#a3e635", 34)}<span class="grow">Interest collected</span><b class="amt green">${money(sv.interestEarned)}</b></div>
       </div>
+      ${(() => {
+        const open = sv.loans.filter((l) => !l.st.settled);
+        if (!open.length) return "";
+        const by = Object.entries(groupBy(open, (l) => l.who)).map(([n, ls]) => [n, sum(ls, (l) => l.st.balance)]).sort((a, b) => b[1] - a[1]);
+        return `<div class="card-h" style="margin-top:4px"><h3>Debt by person</h3></div>` + by.map(([n, v]) => `<div class="row">${avatar(memberByName(n) || { name: n }, 32)}<span class="grow">${esc(n)}</span><b class="num gold">${money(v)}</b></div>`).join("");
+      })()}
       <div class="card-h" style="margin-top:4px"><h3>Saved by each person</h3></div>
       ${ids.map((uid) => {
         const mine = S.data.savings.filter((x) => x.uid === uid);
@@ -521,34 +519,34 @@ function viewSavings() {
     </section>
     <section class="card c7 r2">
       <div class="seg" style="align-self:flex-start">
-        ${[["deposit", "in", "Add savings"], ["withdraw", "out", "Take out"], ["loan", "coins", "Utang"]].map(([k, ic, l]) => `<button data-action="save-tab" data-t="${k}" class="${tab === k ? "on" : ""}">${icon(ic, 16)} ${l}</button>`).join("")}
+        ${[["deposit", "in", "Deposit"], ["withdraw", "out", "Withdraw"], ["loan", "coins", "Debt"]].map(([k, ic, l]) => `<button data-action="save-tab" data-t="${k}" class="${tab === k ? "on" : ""}">${icon(ic, 16)} ${l}</button>`).join("")}
       </div>
       ${tab === "loan" ? `
-      <p class="small muted">Borrow from the savings. The amount leaves the savings now. It comes back when you pay it.</p>
-      <form data-form="loan" class="fgrid">
+            <form data-form="loan" class="fgrid">
+        <label>Borrower<input id="ln-who" name="borrower" maxlength="40" placeholder="${esc(myInfo().name)}" list="ln-people" autocomplete="off">
+          <datalist id="ln-people">${memberIds().map((u) => `<option value="${esc(info(u).name)}">`).join("")}</datalist></label>
         <label>Amount<input id="ln-amt" name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00" inputmode="decimal"></label>
         <label>Date<input id="ln-date" name="date" type="date" value="${today()}" required></label>
-        <label>Reason<input id="ln-note" name="note" maxlength="80" placeholder="For example: phone repair"></label>
+        <label>Reason<input id="ln-note" name="note" maxlength="80" placeholder="(Optional)"></label>
         <label>Pay back by<input id="ln-due" name="dueDate" type="date"></label>
-        <label>Interest<select id="ln-mode" name="interestMode" data-change="utang-mode">
+        <label>Interest<select id="ln-mode" name="interestMode" data-change="debt-mode">
           <option value="none">No interest</option><option value="fixed">Fixed amount (₱)</option><option value="weekly">Weekly percent (%)</option></select></label>
         <label id="ln-rate-wrap"><span id="ln-rate-lbl">Interest</span><input id="ln-rate" name="rate" type="number" min="0" step="0.01" placeholder="5" inputmode="decimal"></label>
-        <button class="b-gold" type="submit">${icon("coins", 16)} Record utang</button>
+        <button class="b-gold" type="submit">${icon("coins", 16)} Record debt</button>
       </form>
       <p id="ln-help" class="small gold"></p>` : `
-      <p class="small muted">${tab === "deposit" ? "Put money into the shared savings." : "Take money out of the savings. This is not a loan, so you do not pay it back."}</p>
-      <form data-form="${tab}" class="fgrid">
+            <form data-form="${tab}" class="fgrid">
         <label>Amount<input id="sv-amt" name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00" inputmode="decimal"></label>
         <label>Date<input id="sv-date" name="date" type="date" value="${today()}" required></label>
-        <label>Note<input id="sv-note" name="note" maxlength="80" placeholder="${tab === "deposit" ? "For example: salary" : "For example: emergency"}"></label>
+        <label>Note<input id="sv-note" name="note" maxlength="80" placeholder="${tab === "deposit" ? "(Optional)" : "(Optional)"}"></label>
         <button class="${tab === "deposit" ? "b-green" : "b-gold"}" type="submit">${icon(tab === "deposit" ? "in" : "out", 16)} ${tab === "deposit" ? "Add to savings" : "Take out"}</button>
       </form>`}
-      <div class="card-h" style="margin-top:6px"><h3>${icon("coins", 16)} Utang</h3><span class="chip ${open ? "gold" : "green"}">${open} open</span></div>
+      <div class="card-h" style="margin-top:6px"><h3>${icon("coins", 16)} Debt</h3><span class="chip ${open ? "gold" : "green"}">${open} open</span></div>
       <div class="list">${sv.loans.length ? sv.loans.sort((a, b) => a.st.settled - b.st.settled || b.date.localeCompare(a.date)).map((l) => {
         const overdue = !l.st.settled && l.dueDate && l.dueDate < today();
         return `<div class="item" style="flex-wrap:wrap;align-items:flex-start">
-          ${avatar(info(l.uid), 36)}
-          <div class="grow" style="min-width:180px"><p class="t">${esc(info(l.uid).name)} · ${esc(l.note || "Utang")}</p>
+          ${avatar(memberByName(l.who) || { name: l.who }, 36)}
+          <div class="grow" style="min-width:180px"><p class="t">${esc(l.who)}${l.note ? ` · <span class="muted" style="font-weight:500">${esc(l.note)}</span>` : ""}</p>
             <p class="s">${shortDate(l.date)} · ${interestText(l)}${l.dueDate ? ` · due ${shortDate(l.dueDate)}` : ""}</p>
             <p class="tiny muted" style="margin-top:4px">Borrowed <span class="num">${money(l.amount)}</span> · Interest <span class="num">${money(l.st.interest)}</span> · Paid <span class="num">${money(l.st.paid)}</span>
             ${l.st.nextIncrease ? ` · <span class="gold">grows again ${relDay(l.st.nextIncrease)}</span>` : ""}</p></div>
@@ -557,32 +555,32 @@ function viewSavings() {
             ${l.st.settled ? `<span class="amt faint">${money(l.st.total)}</span>` : `<span class="amt gold">${money(l.st.balance)} left</span>`}</div>
           <div class="row end" style="width:100%;gap:6px">
             ${l.st.settled ? "" : `<form data-form="repay" data-loan="${l.id}" class="row" style="gap:6px"><input id="rp-${l.id}" name="amount" type="number" min="0.01" step="0.01" placeholder="Amount" style="width:130px;min-height:34px" required aria-label="Payment amount"><button class="b-sm b-green" type="submit">Pay</button><button class="b-sm" type="button" data-action="repay-all" data-id="${l.id}" data-amt="${l.st.balance}">Pay all</button></form>`}
-            <button class="b-sm b-ghost b-icon" data-action="del-loan" data-id="${l.id}" aria-label="Delete utang" title="Delete">${icon("trash", 16)}</button></div>
+            <button class="b-sm b-ghost b-icon" data-action="del-loan" data-id="${l.id}" aria-label="Delete debt" title="Delete">${icon("trash", 16)}</button></div>
         </div>`;
-      }).join("") : empty("coins", "No utang. Nice work.")}</div>
+      }).join("") : empty("coins", "No debt.")}</div>
     </section>
     <section class="card c12">
       <div class="card-h"><h3>${icon("clock", 16)} History</h3></div>
       <div class="list">${history.length ? history.slice(0, 50).map((x) => {
         const [ic, c, l, cls, sign] = TYPE[x.type];
         return `<div class="item">${tile(ic, c, 38)}
-          <div class="grow"><p class="t">${l}${x.note ? ` · <span class="muted" style="font-weight:500">${esc(x.note)}</span>` : ""}</p><p class="s">${esc(info(x.uid).name)} · ${prettyDate(x.date)}</p></div>
+          <div class="grow"><p class="t">${l}${x.type === "loan" ? ` · ${esc(borrowerOf(x))}` : x.type === "repay" && S.data.savings.find((y) => y.id === x.loanId) ? ` · ${esc(borrowerOf(S.data.savings.find((y) => y.id === x.loanId)))}` : ""}${x.note ? ` · <span class="muted" style="font-weight:500">${esc(x.note)}</span>` : ""}</p><p class="s">${esc(info(x.uid).name)} · ${prettyDate(x.date)}</p></div>
           <b class="amt ${cls}">${sign}${money(x.amount)}</b>
           ${x.type !== "loan" && x.uid === S.user.uid ? `<div class="acts"><button class="b-ghost b-icon b-sm" data-action="del-saving" data-id="${x.id}" aria-label="Delete record" title="Delete">${icon("trash", 16)}</button></div>` : ""}</div>`;
       }).join("") : empty("piggy", "No savings yet. Add your first amount above.")}</div>
     </section>
   </div>`;
 }
-function syncUtangFields() {
+function syncDebtFields() {
   const mode = document.getElementById("ln-mode");
   if (!mode) return;
   const wrap = document.getElementById("ln-rate-wrap"), rate = document.getElementById("ln-rate"), help = document.getElementById("ln-help");
   const none = mode.value === "none";
   wrap.style.opacity = none ? .4 : 1; rate.disabled = none; rate.required = !none;
   document.getElementById("ln-rate-lbl").textContent = mode.value === "weekly" ? "Percent per week (%)" : "Interest amount (₱)";
-  rate.placeholder = mode.value === "weekly" ? "2" : "50";
-  help.textContent = mode.value === "fixed" ? "Fixed: you set the interest in pesos. It is added one time. Example: ₱1,000 utang + ₱50 interest = ₱1,050 to pay back."
-    : mode.value === "weekly" ? "Weekly: you set a percent. It is added again for each full week that the utang is not paid. The count starts on the pay-back date (or on the borrow date if it is empty). Example: ₱1,000 at 2%, 3 weeks unpaid = ₱1,060."
+  rate.placeholder = mode.value === "weekly" ? "Input interest" : "Input interest";
+  help.textContent = mode.value === "fixed" ? "Fixed: you set the interest in pesos. It is added one time."
+    : mode.value === "weekly" ? "Weekly: you set a percent. It is added again for each full week that the debt is not paid. The count starts on the pay-back date (or on the borrow date if it is empty)."
     : "";
 }
 
@@ -606,7 +604,7 @@ function viewBills() {
       <div class="acts"><button class="b-ghost b-icon b-sm" data-action="del-bill" data-id="${b.id}" aria-label="Delete bill" title="Delete">${icon("trash", 16)}</button></div></div>`;
   const block = (title, ic, list, emptyText) => `<div class="card-h"><h3>${icon(ic, 16)} ${title}</h3><span class="num small faint">${money(sum(list, (b) => b.amount))}</span></div>
       <div class="list">${list.length ? list.map(item).join("") : empty("check", emptyText)}</div>`;
-  return head(`${icon("receipt", 16)} Expected expenses`, "Bills", `Record your bills. PalDuo reminds you ${REMIND_DAYS} days before each due date.`) + `
+  return head(`${icon("receipt", 16)} Expected expenses`, "Bills", "") + `
   <div class="bento">
     ${reminderCard(S.folderId)}
     <section class="card felt c3"><div class="card-h"><h3>Due this month</h3></div><span class="n-lg">${moneyHTML(dueMonth)}</span></section>
@@ -636,7 +634,7 @@ function viewBills() {
 /* ---------------- members ---------------- */
 function viewMembers() {
   const f = folder(); const owner = f.ownerId === S.user.uid;
-  return head(`${icon("users", 16)} Members`, "People in this folder", "Invite your partner or housemate to share this folder.") + `
+  return head(`${icon("users", 16)} Members`, "People in this folder", "") + `
   <div class="bento">
     <section class="card c7">
       <div class="card-h"><h3>${icon("users", 16)} Members</h3><span class="chip">${memberIds().length}</span></div>
@@ -648,9 +646,8 @@ function viewMembers() {
     </section>
     <section class="card gilt c5">
       <div class="card-h"><h3>${icon("mail", 16)} Invite someone</h3></div>
-      <p class="small muted">Type the email of their Google account. They see the invitation when they sign in to PalDuo.</p>
-      <form data-form="invite" class="stack"><input id="iv-email" name="email" type="email" required placeholder="partner@gmail.com" aria-label="Email"><button class="b-gold" type="submit">${icon("mail", 16)} Send invitation</button></form>
-      ${DEMO ? `<p class="tiny gold">Demo: try sam@demo.palduo or alex@demo.palduo.</p>` : ""}
+            <form data-form="invite" class="stack"><input id="iv-email" name="email" type="email" required placeholder="name@gmail.com" aria-label="Email"><button class="b-gold" type="submit">${icon("mail", 16)} Send invitation</button></form>
+      ${DEMO ? `<p class="tiny gold">Demo: jazylle@demo.palduo or duke@demo.palduo</p>` : ""}
     </section>
     <section class="card c6">
       <div class="card-h"><h3>${icon("pen", 16)} Folder name</h3></div>
@@ -669,14 +666,14 @@ function viewProfile() {
   const me = myInfo();
   const hasPw = S.user.providers.includes("password");
   const google = S.user.providers.includes("google.com");
-  return head(`${icon("settings", 16)} Profile`, "Profile and settings", "Change your photo, username, and password.") + `
+  return head(`${icon("settings", 16)} Profile`, "Profile and settings", "") + `
   <div class="bento">
     <section class="card felt c4 r2" style="align-items:center;text-align:center;justify-content:center">
       <div style="position:relative">${avatar(me, 128)}
         <label class="btn b-gold b-icon" style="position:absolute;right:-4px;bottom:-4px;border-radius:50%;flex-direction:row" title="Change photo">${icon("camera", 18)}<input type="file" accept="image/*" data-change="photo" class="hidden" aria-label="Change photo"></label></div>
       <div><h2 style="font-size:1.45rem">${esc(me.name)}</h2><p class="small muted">${esc(me.email)}</p></div>
       <div class="row wrap" style="justify-content:center">${google ? `<span class="chip">Google</span>` : ""}${hasPw ? `<span class="chip">${icon("lock", 11)} Password</span>` : ""}</div>
-      ${me.photo ? `<button class="b-sm b-ghost" data-action="remove-photo">${icon("trash", 15)} Remove photo</button>` : `<p class="tiny faint">Click the camera to add a photo.</p>`}
+      ${me.photo ? `<button class="b-sm b-ghost" data-action="remove-photo">${icon("trash", 15)} Remove photo</button>` : ""}
     </section>
     <section class="card c8">
       <div class="card-h"><h3>${icon("user", 16)} Username</h3></div>
@@ -684,15 +681,14 @@ function viewProfile() {
     </section>
     <section class="card c8">
       <div class="card-h"><h3>${icon("lock", 16)} ${hasPw ? "Change password" : "Set a password"}</h3></div>
-      ${!hasPw ? `<p class="small muted">You sign in with Google, so Google keeps your password. You can also set a PalDuo password. Then you can sign in with your email too.</p>` : ""}
-      <form data-form="password" class="fgrid">
-        <label>New password<input id="pw1" name="pw1" type="password" minlength="6" required autocomplete="new-password"></label>
-        <label>Type it again<input id="pw2" name="pw2" type="password" minlength="6" required autocomplete="new-password"></label>
+            <form data-form="password" class="fgrid">
+        <label>New password<input id="pw1" name="pw1" type="password" minlength="8" required autocomplete="new-password"></label>
+        <label>Confirm password<input id="pw2" name="pw2" type="password" minlength="8" required autocomplete="new-password"></label>
         <button type="submit">${hasPw ? "Change password" : "Set password"}</button>
       </form>
     </section>
     <section class="card c4">
-      <div class="card-h"><h3>${icon("logout", 16)} Log out</h3></div><p class="small muted">Sign out on this device.</p>
+      <div class="card-h"><h3>${icon("logout", 16)} Log out</h3></div>
       <button data-action="logout" style="align-self:flex-start">${icon("logout", 16)} Log out</button>
     </section>
     <section class="card warn c8">
@@ -732,8 +728,8 @@ async function createFolder(name) {
 const actions = {
   logout: () => run(() => B.auth.signOut()).then(() => { location.hash = "#/"; }),
   "auth-tab": () => { S.ui.authTab = S.ui.authTab === "signin" ? "signup" : "signin"; render(); },
-  "new-folder": () => modal(`<div class="row">${tile("folder", "#facc15", 44)}<div><h2>New shared folder</h2><p class="small muted">Give it a name you both know.</p></div></div>
-      <form id="nf-modal" class="stack"><input name="name" placeholder="For example: Our Home" required maxlength="50" aria-label="Folder name">
+  "new-folder": () => modal(`<div class="row">${tile("folder", "#facc15", 44)}<h2>New shared folder</h2></div>
+      <form id="nf-modal" class="stack"><input name="name" placeholder="Our Home" required maxlength="50" aria-label="Folder name">
       <div class="row end"><button type="button" class="b-ghost" data-close>Cancel</button><button class="b-gold" type="submit">Create folder</button></div></form>`, (m) => {
     m.querySelector("[data-close]").onclick = closeModal;
     m.querySelector("#nf-modal").onsubmit = (e) => { e.preventDefault(); const n = new FormData(e.target).get("name"); closeModal(); run(() => createFolder(n), "Folder created."); };
@@ -741,7 +737,7 @@ const actions = {
   async google() {
     if (B.mode !== "demo") return run(() => B.auth.signInGoogle());
     modal(`<div class="row">${logoMark(44)}<div><h2>Choose an account</h2><p class="small muted">Demo mode. No real Google sign-in.</p></div></div>
-      <div class="list">${[["Alex Santos", "alex@demo.palduo"], ["Sam Reyes", "sam@demo.palduo"]].map(([n, e]) =>
+      <div class="list">${[["Jazylle", "jazylle@demo.palduo"], ["Duke", "duke@demo.palduo"]].map(([n, e]) =>
         `<button class="item" style="text-align:left;min-height:60px;justify-content:flex-start" data-pick="${e}" data-name="${n}">${avatar({ name: n }, 38)}<span class="grow"><b style="display:block">${n}</b><span class="tiny faint">${e}</span></span>${icon("chevR", 18)}</button>`).join("")}</div>
       <div class="divider">or a new demo account</div>
       <form class="stack" id="demo-new"><input name="name" placeholder="Name" required aria-label="Name"><input name="email" type="email" placeholder="Email" required aria-label="Email"><button class="b-gold">Continue</button></form>`, (m) => {
@@ -765,11 +761,11 @@ const actions = {
   "del-expense": (el) => run(() => B.db.remove(fpath(`expenses/${el.dataset.id}`)), "Expense deleted."),
   "del-saving": async (el) => { if (await confirmBox({ title: "Delete this record?", text: "The savings balance changes.", okText: "Delete", danger: true })) run(() => B.db.remove(fpath(`savings/${el.dataset.id}`))); },
   async "del-loan"(el) {
-    if (!await confirmBox({ title: "Delete this utang?", text: "This also deletes its payments.", okText: "Delete", danger: true })) return;
+    if (!await confirmBox({ title: "Delete this debt?", text: "This also deletes its payments.", okText: "Delete", danger: true })) return;
     const reps = S.data.savings.filter((x) => x.loanId === el.dataset.id);
     run(async () => { await Promise.all(reps.map((r) => B.db.remove(fpath(`savings/${r.id}`)))); await B.db.remove(fpath(`savings/${el.dataset.id}`)); });
   },
-  "repay-all": (el) => run(() => B.db.add(fpath("savings"), { type: "repay", loanId: el.dataset.id, amount: num(el.dataset.amt), date: today(), uid: S.user.uid, note: "", createdAt: Date.now() }), "Utang fully paid."),
+  "repay-all": (el) => run(() => B.db.add(fpath("savings"), { type: "repay", loanId: el.dataset.id, amount: num(el.dataset.amt), date: today(), uid: S.user.uid, note: "", createdAt: Date.now() }), "Debt fully paid."),
   async "pay-bill"(el) {
     const b = S.data.bills.find((x) => x.id === el.dataset.id);
     const rep = b.repeat && b.repeat !== "none";
@@ -854,19 +850,19 @@ const forms = {
   },
   loan(fd) {
     const amt = num(fd.get("amount"));
-    if (amt > savingsSummary().balance) throw new Error("The savings balance is too low for this utang.");
+    if (amt > savingsSummary().balance) throw new Error("The savings balance is too low for this debt.");
     const due = fd.get("dueDate");
     if (due && due < fd.get("date")) throw new Error("The pay-back date must be on or after the borrow date.");
     return B.db.add(fpath("savings"), {
-      type: "loan", uid: S.user.uid, amount: amt, date: fd.get("date"), dueDate: due || null, note: fd.get("note").trim(),
+      type: "loan", uid: S.user.uid, borrower: fd.get("borrower").trim() || myInfo().name, amount: amt, date: fd.get("date"), dueDate: due || null, note: fd.get("note").trim(),
       interestMode: fd.get("interestMode"), rate: fd.get("interestMode") === "none" ? 0 : num(fd.get("rate")), createdAt: Date.now(),
-    }).then(() => toast("Utang recorded."));
+    }).then(() => toast("Debt recorded."));
   },
   repay(fd, form) {
     const l = savingsSummary().loans.find((x) => x.id === form.dataset.loan);
     const amt = Math.min(num(fd.get("amount")), l.st.balance);
     return B.db.add(fpath("savings"), { type: "repay", loanId: l.id, uid: S.user.uid, amount: amt, date: today(), note: "", createdAt: Date.now() })
-      .then(() => toast(amt >= l.st.balance ? "Utang fully paid." : `Paid ${money(amt)}.`));
+      .then(() => toast(amt >= l.st.balance ? "Debt fully paid." : `Paid ${money(amt)}.`));
   },
   bill: (fd) => B.db.add(fpath("bills"), {
     title: fd.get("category"), category: fd.get("category"), amount: num(fd.get("amount")), dueDate: fd.get("dueDate"),
@@ -919,7 +915,7 @@ document.addEventListener("submit", async (e) => {
 document.addEventListener("change", (e) => {
   const t = e.target.dataset.change;
   if (t === "daily-date" && e.target.value) { S.ui.dailyDate = e.target.value; render(); }
-  if (t === "utang-mode") syncUtangFields();
+  if (t === "debt-mode") syncDebtFields();
   if (t === "photo" && e.target.files[0]) {
     run(async () => {
       const photo = await resizeImage(e.target.files[0]);

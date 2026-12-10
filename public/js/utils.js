@@ -64,7 +64,7 @@ function relDay(s) {
   return n > 0 ? `in ${n} days` : `${-n} days ago`;
 }
 
-/* ---------- utang (loan from savings) ---------- */
+/* ---------- debt (loan from savings) ---------- */
 // loan: { amount, date, interestMode: "none"|"fixed"|"weekly", rate, dueDate? }
 // fixed  : "rate" is a peso amount. It is added one time.
 // weekly : "rate" is a percent of the amount. It is added for each full week it stays unpaid,
