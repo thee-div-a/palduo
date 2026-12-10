@@ -227,10 +227,15 @@ function ambient() {
     const r = (n) => ((i + 1) * n * 9301 + 49297) % 233280 / 233280; // fixed "random" value for each box
     c.insertAdjacentHTML("afterbegin", `<div class="hero-art amb" aria-hidden="true" style="--sd:${(r(3) * -12).toFixed(1)}s">
       <i class="mote m1" style="left:${(55 + r(5) * 38).toFixed(0)}%;top:${(8 + r(7) * 30).toFixed(0)}%;animation-delay:${(r(11) * -14).toFixed(1)}s"></i>
-      <i class="mote m2" style="left:${(10 + r(13) * 50).toFixed(0)}%;top:${(55 + r(17) * 35).toFixed(0)}%;animation-delay:${(r(19) * -17).toFixed(1)}s"></i>
       <b class="sheen"></b></div>`);
+    ambientSeen.observe(c.firstElementChild);
   });
 }
+// pause the motion in boxes that are not on the screen
+const ambientSeen = "IntersectionObserver" in window
+  ? new IntersectionObserver((list) => list.forEach((e) => e.target.classList.toggle("off", !e.isIntersecting)))
+  : { observe() {} };
+document.addEventListener("visibilitychange", () => document.documentElement.classList.toggle("hidden", document.hidden));
 function enterMotion(elapsed) {
   const main = document.getElementById("main"); if (!main) return;
   const now = performance.now();
@@ -389,20 +394,23 @@ function viewOverview() {
   const { period, anchor } = S.ui;
   const { start, end } = periodRange(period, anchor);
   const exps = S.data.expenses.filter((e) => e.date >= start && e.date <= end);
-  const countedDays = dateList(start, end).filter((d) => d <= today());
   const ids = memberIds();
   const per = ids.map((uid) => {
-    const spent = sum(exps.filter((e) => e.uid === uid), (e) => e.amount);
-    const allowance = sum(countedDays, (d) => allowanceFor(uid, d));
+    const mine = exps.filter((e) => e.uid === uid);
+    const spent = sum(mine, (e) => e.amount);
+    // Count a day's allowance when the day has started, or when the person already logged that day
+    // (a saved allowance or an expense). This keeps allowance and spending on the same days.
+    const logged = (d) => mine.some((e) => e.date === d) || S.data.days.some((x) => x.id === `${d}_${uid}`);
+    const allowance = sum(dateList(start, end).filter((d) => d <= today() || logged(d)), (d) => allowanceFor(uid, d));
     return { uid, spent, allowance, left: num(allowance - spent) };
   });
   const spent = sum(per, (p) => p.spent), allowance = sum(per, (p) => p.allowance), left = num(allowance - spent);
-  const pct = allowance ? (spent / allowance) * 100 : 0;
+  const pct = allowance ? (spent / allowance) * 100 : (spent ? 100 : 0);
 
   const trendDays = period === "day" ? dateList(addDays(anchor, -6), anchor) : dateList(start, end);
   const trend = trendDays.map((d) => ({ d, v: sum(S.data.expenses.filter((e) => e.date === d), (e) => e.amount) }));
   const maxV = Math.max(...trend.map((t) => t.v), 0);
-  const avg = sum(trend, (t) => t.v) / Math.max(1, trend.filter((t) => t.d <= today()).length);
+  const avg = sum(trend, (t) => t.v) / Math.max(1, trend.filter((t) => t.d <= today() || t.v > 0).length);
   const lbl = (d) => period === "month" ? String(parse(d).getDate()) : parse(d).toLocaleDateString("en", { weekday: "short" }).slice(0, 2);
 
   const cats = Object.entries(groupBy(exps, (e) => e.category)).map(([c, list]) => [c, sum(list, (e) => e.amount)]).sort((a, b) => b[1] - a[1]);
