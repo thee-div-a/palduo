@@ -67,11 +67,11 @@ function confirmBox({ title, text, okText = "Yes", danger = false, typeWord = ""
   return new Promise((resolve) => {
     modal(`<div class="row">${tile(danger ? "alert" : "check", danger ? "#ff8a7a" : "#facc15", 44)}<h2>${esc(title)}</h2></div>
       <p class="muted">${text}</p>
-      ${typeWord ? `<label>Type <b class="gold">${typeWord}</b> to continue<input id="cf-word" autocomplete="off"></label>` : ""}
+      ${typeWord ? `<label>Type <b class="gold">${typeWord}</b> to continue<input id="cf-word" autocomplete="off" autocapitalize="characters" placeholder="${typeWord}"></label>` : ""}
       <div class="row end"><button data-x="no" class="b-ghost">Cancel</button>
       <button data-x="yes" class="${danger ? "b-danger" : "b-gold"}" ${typeWord ? "disabled" : ""}>${esc(okText)}</button></div>`, (m) => {
       const yes = m.querySelector('[data-x="yes"]');
-      m.querySelector("#cf-word")?.addEventListener("input", (e) => { yes.disabled = e.target.value.trim() !== typeWord; });
+      m.querySelector("#cf-word")?.addEventListener("input", (e) => { yes.disabled = e.target.value.trim().toUpperCase() !== typeWord.toUpperCase(); });
       m.querySelector('[data-x="no"]').onclick = () => { closeModal(); resolve(false); };
       yes.onclick = () => { closeModal(); resolve(true); };
     });
@@ -350,7 +350,7 @@ function viewAuth() {
 
 /* An email/password account must confirm its email before it can join a ledger (the security rules check this too). */
 function verifyBanner() {
-  if (B.mode === "demo" || !S.user || S.user.emailVerified || !S.user.providers.includes("password")) return "";
+  if (!REQUIRE_EMAIL_VERIFICATION || B.mode === "demo" || !S.user || S.user.emailVerified || !S.user.providers.includes("password")) return "";
   return `<div class="note verify-note">${icon("mail", 16)}<span class="grow"><b>Check your email.</b> We sent a link to ${esc(S.user.email)}. Click it to verify your account. You need this to join a partner's ledger.</span>
     <button class="b-sm" data-action="verify-send">Send again</button><button class="b-sm b-green" data-action="verify-check">I clicked the link</button></div>`;
 }
@@ -443,6 +443,9 @@ function viewOverview() {
 
   const trendDays = period === "day" ? dateList(addDays(anchor, -6), anchor) : dateList(start, end);
   const trend = trendDays.map((d) => ({ d, v: sum(S.data.expenses.filter((e) => e.date === d), (e) => e.amount) }));
+  // Many bars (a month): label every 5th bar and today only, so the numbers never overlap.
+  const tIdx = trendDays.indexOf(today());
+  const showLbl = (i) => trendDays.length <= 10 || i === tIdx || (i % 5 === 0 && Math.abs(i - tIdx) > 1 && i < trendDays.length - 2) || i === trendDays.length - 1 && Math.abs(i - tIdx) > 1;
   const maxV = Math.max(...trend.map((t) => t.v), 0);
   const avg = sum(trend, (t) => t.v) / Math.max(1, trend.filter((t) => t.d <= today() || t.v > 0).length);
   const lbl = (d) => period === "month" ? String(parse(d).getDate()) : parse(d).toLocaleDateString("en", { weekday: "short" }).slice(0, 2);
@@ -472,8 +475,8 @@ function viewOverview() {
       </div>
     </section>
     <section class="card c7">
-      <div class="card-h"><h3>${icon("trend", 16)} ${period === "day" ? "Last 7 days" : "Spending per day"}</h3><span class="tiny faint">Average ${money(avg)} per day</span></div>
-      <div class="bars">${trend.map((t, i) => `<div class="b ${t.d === today() ? "now" : ""}" title="${shortDate(t.d)}: ${money(t.v)}"><i style="height:${maxV ? (t.v / maxV) * 100 : 0}%;--i:${i}"></i><span>${lbl(t.d)}</span></div>`).join("")}</div>
+      <div class="card-h"><h3>${icon("trend", 16)} ${period === "day" ? "Spending, last 7 days" : period === "week" ? "Spending per day (week)" : "Spending per day (month)"}</h3></div>
+      <div class="bars">${trend.map((t, i) => `<div class="b ${t.d === today() ? "now" : ""}${t.v ? "" : " zero"}" title="${shortDate(t.d)}: ${money(t.v)}"><i style="height:${maxV ? (t.v / maxV) * 100 : 0}%;--i:${i}"></i><span${showLbl(i) ? "" : ' class="skip"'}>${lbl(t.d)}</span></div>`).join("")}</div>
     </section>
     ${per.map((p) => {
       const i = info(p.uid); const pp = p.allowance ? Math.min(100, (p.spent / p.allowance) * 100) : 0;
@@ -843,6 +846,23 @@ async function createLedger(name) {
   location.hash = `#/l/${id}`;
 }
 
+// Send an "you are invited" email with EmailJS. Returns true when sent. It never throws,
+// because the invitation is already saved in the database.
+async function sendInviteEmail(toEmail, ledgerName) {
+  if (B.mode === "demo" || !EMAILJS.publicKey || !EMAILJS.serviceId || !EMAILJS.templateId) return false;
+  try {
+    const r = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        service_id: EMAILJS.serviceId, template_id: EMAILJS.templateId, user_id: EMAILJS.publicKey,
+        template_params: { to_email: toEmail, from_name: myInfo().name, ledger_name: ledgerName, app_url: location.origin + location.pathname },
+      }),
+    });
+    return r.ok;
+  } catch { return false; }
+}
+
 const actions = {
   logout: () => run(() => B.auth.signOut()).then(() => { location.hash = "#/"; }),
   "forgot-pw": () => modal(`<div class="row">${tile("mail", "#7fe3b8", 44)}<div><h2>Reset your password</h2><p class="small muted">We send a reset link to your email.</p></div></div>
@@ -927,7 +947,7 @@ const actions = {
   async "accept-invite"(el) {
     const iv = S.myInvites.find((x) => x.id === el.dataset.id);
     await run(async () => {
-      if (B.mode !== "demo" && S.user.providers.includes("password") && !S.user.emailVerified) throw new Error("Verify your email first. Use the green bar at the top of the page.");
+      if (REQUIRE_EMAIL_VERIFICATION && B.mode !== "demo" && S.user.providers.includes("password") && !S.user.emailVerified) throw new Error("Verify your email first. Use the green bar at the top of the page.");
       const target = await B.db.get(`ledgers/${iv.ledgerId}`).catch(() => null); // Firebase: the rules also check this
       if (target && (target.members || []).length >= MAX_MEMBERS) throw new Error(`This ledger is full. A ledger has ${MAX_MEMBERS} people only.`);
       await B.db.update(`ledgers/${iv.ledgerId}`, { members: B.db.arrayUnion(S.user.uid), [`memberInfo.${S.user.uid}`]: { ...myInfo(), allowance: 0 } });
@@ -1304,7 +1324,8 @@ const forms = {
     if (S.data.sentInvites.length + f.members.length >= MAX_MEMBERS) throw new Error("You already invited a partner. Cancel that invitation first.");
     if (Object.entries(f.memberInfo || {}).some(([k, m]) => f.members.includes(k) && m.email === email)) throw new Error("This person is already a member.");
     await B.db.set(`invites/${f.id}_${email}`, { ledgerId: f.id, ledgerName: f.name, toEmail: email, fromUid: S.user.uid, fromName: myInfo().name, createdAt: Date.now() });
-    toast(`Invitation sent to ${email}.`);
+    const mailed = await sendInviteEmail(email, f.name);
+    toast(mailed ? `Invitation sent to ${email}. We also sent an email.` : `Invitation saved for ${email}.${B.mode === "demo" || !EMAILJS.publicKey ? "" : " The email could not be sent. Ask them to sign in to PalDuo."}`);
   },
   "rename-ledger": (fd) => B.db.update(`ledgers/${S.ledgerId}`, { name: fd.get("name").trim() }).then(() => toast("Ledger name saved.")),
   async username(fd) {

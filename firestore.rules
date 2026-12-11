@@ -10,7 +10,8 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function myEmail() { return request.auth.token.email.lower(); }
     // Google accounts are verified. Email/password accounts must click the link in the email.
-    function verified() { return request.auth.token.email_verified == true; }
+    // Email verification is OFF (owner choice). To turn it on again, use: request.auth.token.email_verified == true
+    function verified() { return true; }
     function ledgerDoc(fid) { return get(/databases/$(database)/documents/ledgers/$(fid)); }
     function isMember(fid) { return signedIn() && request.auth.uid in ledgerDoc(fid).data.members; }
     // The owner, or the last person in the ledger, can delete all of its data.

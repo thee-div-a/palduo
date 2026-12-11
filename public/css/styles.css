@@ -268,6 +268,9 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: .8rem; color
 .bars .b i { width: 100%; max-width: 30px; min-height: 3px; border-radius: 7px 7px 3px 3px; background: linear-gradient(180deg, rgba(127, 227, 184, .9), rgba(31, 160, 106, .45)); }
 .bars .b.now i { background: linear-gradient(180deg, var(--gold-200), var(--gold-500)); box-shadow: 0 0 18px rgba(230, 189, 87, .35); }
 .bars .b span { font-size: .68rem; color: var(--ink-3); font-weight: 600; }
+.bars .b span { white-space: nowrap; }
+.bars .b.zero i { opacity: .35; }
+.bars .b span.skip { visibility: hidden; }
 .bars .b.now span { color: var(--gold-300); }
 .cat-row { display: grid; grid-template-columns: 30px minmax(70px, 120px) minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: .9rem; }
 

@@ -35,11 +35,15 @@ Expected: `apiKey` in `config.js` starts with `AIza`.
 
 Note: these web keys are **not secret**. The security rules (Step 5) protect the data. Never put a "service account" file or a password in this folder.
 
+## Step 2b. Already done? (your project: `palduo2026`)
+
+Your keys are already in `public/js/config.js`. Do not paste the `import` lines or `getAnalytics`. PalDuo loads Firebase by itself. Analytics is not used.
+
 ## Step 3. Turn on sign-in
 
 1. In the left menu, click **Build > Authentication**. Click **Get started**.
 2. Click **Sign-in method**. Click **Email/Password**. Turn on the first switch ("Email/Password"). Leave "Email link" off. Click **Save**.
-3. (Optional) Click **Google**. Turn it on. Choose a support email. Click **Save**.
+3. Click **Google**. Turn it on. Choose a support email. Click **Save**. (PalDuo shows a "Continue with Google" button and also email sign-up. Turn on both. If you skip Google, that button shows an error.)
 4. Click **Settings > Authorized domains**. Check that `localhost` and `<project-id>.web.app` are in the list. If you use your own domain later, click **Add domain**.
 
 Expected: "Email/Password" shows **Enabled** in the list.
@@ -81,6 +85,7 @@ The rules do this:
 2. Open `http://localhost:8080`.
 
 Expected: you see the sign-in page. It has no "demo accounts" list.
+Important: do **not** double-click `index.html` now. Firebase sign-in does not work from `file://`. Always use `http://localhost:8080`.
 
 ## Step 7. Put the website online (free)
 
@@ -137,3 +142,31 @@ Use two emails you own: **A** and **B**.
 - Never change the rules to `allow read, write: if true`. That makes all data public.
 - Add a privacy note if you collect real users' emails (for example in the Philippines, the Data Privacy Act applies).
 - Back up the data now and then: Firebase console > Firestore > **Import/Export** (needs Blaze) or copy important records by hand.
+
+## Invitation emails (free, no card)
+
+Firebase cannot send "you are invited" emails. PalDuo uses **EmailJS** (free: 200 emails per month).
+Without it, the invited person sees the invitation only after they open PalDuo and sign in with that email.
+
+1. Go to https://www.emailjs.com. Click **Sign up free**. Verify your email.
+2. **Email Services > Add New Service**. Choose **Gmail**. Click **Connect Account** and allow it. Click **Create Service**.
+   Expected: you see a **Service ID** (for example `service_abc123`).
+3. **Email Templates > Create New Template**. Set:
+   - **To Email:** `{{to_email}}`
+   - **Subject:** `{{from_name}} invited you to "{{ledger_name}}" on PalDuo`
+   - **Content:**
+     `Hi! {{from_name}} invited you to share the ledger "{{ledger_name}}" on PalDuo.`
+     `1. Open {{app_url}}`
+     `2. Sign up or sign in with THIS email address ({{to_email}}).`
+     `3. Verify your email if PalDuo asks. Then click Accept on the invitation.`
+   - Click **Save**. Expected: you see a **Template ID** (for example `template_xyz789`).
+4. **Account > General**. Copy the **Public Key**.
+5. Open `public/js/config.js`. Paste the 3 values into `EMAILJS`: `publicKey`, `serviceId`, `templateId`. Save.
+6. Run `firebase deploy --only hosting`.
+7. Test: invite your second email. Expected: the message "Invitation sent to ... We also sent an email." and the email arrives (check Spam).
+
+Notes: the Public Key is public by design. It is not a password. In EmailJS, under **Account > Security**, you can add allowed domains (`palduo2026.web.app`). For more than 200 invitations a month, use a paid EmailJS plan, or Firebase "Trigger Email" extension (Blaze plan).
+
+## Email verification is OFF
+
+Users do not need to verify their email. To turn it on: set `REQUIRE_EMAIL_VERIFICATION = true` in `config.js`, set `function verified()` in `firestore.rules` to `request.auth.token.email_verified == true`, then run `firebase deploy`.

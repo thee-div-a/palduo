@@ -94,7 +94,7 @@ async function createFirebaseBackend() {
     async signUpEmail(name, email, pw) {
       const cred = await A.createUserWithEmailAndPassword(fa, email, pw);
       await A.updateProfile(cred.user, { displayName: name });
-      await A.sendEmailVerification(cred.user).catch((e) => console.warn("verify email", e));
+      if (REQUIRE_EMAIL_VERIFICATION) await A.sendEmailVerification(cred.user).catch((e) => console.warn("verify email", e));
       await cred.user.reload();
     },
     sendVerify: () => A.sendEmailVerification(fa.currentUser),
