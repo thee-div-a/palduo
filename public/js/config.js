@@ -15,7 +15,11 @@ const firebaseConfig = {
 };
 
 // Firebase JS SDK version loaded from the Google CDN.
-const FIREBASE_SDK_VERSION = "12.0.0";
+const FIREBASE_SDK_VERSION = "12.19.0";
+
+// For local tests only: true connects to the Firebase Emulator Suite on this computer
+// (Auth on port 9099, Firestore on port 8085). It works only on localhost. Keep false for real use.
+const USE_EMULATORS = false;
 
 // Money format. Change to "USD" / "en-US" etc. if you need.
 const CURRENCY = "PHP";

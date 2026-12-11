@@ -1,22 +1,35 @@
 rules_version = '2';
 
 // PalDuo Firestore security rules.
-// Only ledger members can see or change a ledger and its data.
+// - Only the 2 partners of a ledger can see or change the ledger and its data.
+// - A person can change only their own allowance (days) and their own expenses.
+// - Joining a ledger needs an invitation to a VERIFIED email address.
 service cloud.firestore {
   match /databases/{database}/documents {
 
     function signedIn() { return request.auth != null; }
     function myEmail() { return request.auth.token.email.lower(); }
+    // Google accounts are verified. Email/password accounts must click the link in the email.
+    function verified() { return request.auth.token.email_verified == true; }
     function ledgerDoc(fid) { return get(/databases/$(database)/documents/ledgers/$(fid)); }
     function isMember(fid) { return signedIn() && request.auth.uid in ledgerDoc(fid).data.members; }
+    // The owner, or the last person in the ledger, can delete all of its data.
+    function canWipe(fid) {
+      let L = ledgerDoc(fid).data;
+      return signedIn() && request.auth.uid in L.members && (L.ownerId == request.auth.uid || L.members.size() == 1);
+    }
     // A ledger is for two partners only.
     function maxMembers() { return 2; }
+    function smallText(v, n) { return v is string && v.size() <= n; }
 
-    // Profile: username, email, photo
+    // Profile: username, email, photo (a small data URL)
     match /users/{uid} {
       allow get: if signedIn() && request.auth.uid == uid;
       allow list: if signedIn() && resource.data.email == myEmail();
-      allow create, update, delete: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.email == myEmail()
+        && smallText(request.resource.data.get('username', ''), 80);
+      allow delete: if signedIn() && request.auth.uid == uid;
     }
 
     match /ledgers/{fid} {
@@ -24,32 +37,84 @@ service cloud.firestore {
 
       allow create: if signedIn()
         && request.resource.data.ownerId == request.auth.uid
-        && request.resource.data.members == [request.auth.uid];
+        && request.resource.data.members == [request.auth.uid]
+        && smallText(request.resource.data.name, 60);
 
-      allow update: if signedIn() && request.resource.data.members.size() <= maxMembers() && (
-        // The owner: can change anything. The new owner must be a member.
+      allow update: if signedIn()
+        && request.resource.data.members.size() <= maxMembers()
+        && smallText(request.resource.data.name, 60) && (
+        // The owner: can rename, remove the partner, and give the ledger to the partner.
+        // The owner cannot add people: people join only with an invitation.
         (resource.data.ownerId == request.auth.uid
+          && request.resource.data.members.toSet().hasOnly(resource.data.members.toSet())
           && request.resource.data.ownerId in request.resource.data.members)
         ||
-        // A member: can edit the ledger and leave it, but cannot remove others or change the owner.
+        // A partner: can rename, change memberInfo, and leave. Cannot remove others or change the owner.
         (request.auth.uid in resource.data.members
           && request.resource.data.ownerId == resource.data.ownerId
           && (request.resource.data.members.toSet() == resource.data.members.toSet()
               || request.resource.data.members.toSet() == resource.data.members.toSet().difference([request.auth.uid].toSet())))
         ||
-        // An invited person: can add only themselves, if an invitation exists.
+        // An invited person with a verified email: can add only themselves, and only their own memberInfo.
         (!(request.auth.uid in resource.data.members)
+          && verified()
           && resource.data.members.size() < maxMembers()
           && exists(/databases/$(database)/documents/invites/$(fid + '_' + myEmail()))
           && request.resource.data.members.toSet() == resource.data.members.toSet().union([request.auth.uid].toSet())
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberInfo']))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberInfo'])
+          && request.resource.data.memberInfo.diff(resource.data.memberInfo).affectedKeys().hasOnly([request.auth.uid]))
       );
 
-      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+      allow delete: if signedIn() && request.auth.uid in resource.data.members
+        && (resource.data.ownerId == request.auth.uid || resource.data.members.size() == 1);
 
-      // days, expenses, savings, bills
-      match /{sub}/{docId} {
-        allow read, write: if isMember(fid);
+      // Allowance for one day. Id = "<date>_<uid>". Only that person can write it.
+      match /days/{docId} {
+        allow read: if isMember(fid);
+        allow create, update: if isMember(fid)
+          && request.resource.data.uid == request.auth.uid
+          && docId == request.resource.data.date + '_' + request.auth.uid
+          && request.resource.data.allowance is number && request.resource.data.allowance >= 0;
+        allow delete: if (isMember(fid) && resource.data.uid == request.auth.uid) || canWipe(fid);
+      }
+
+      // Expenses: each person adds and deletes only their own.
+      match /expenses/{docId} {
+        allow read: if isMember(fid);
+        allow create: if isMember(fid)
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.amount is number && request.resource.data.amount > 0
+          && smallText(request.resource.data.get('note', ''), 200);
+        allow update: if isMember(fid) && resource.data.uid == request.auth.uid
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.amount is number && request.resource.data.amount > 0
+          && smallText(request.resource.data.get('note', ''), 200);
+        allow delete: if (isMember(fid) && resource.data.uid == request.auth.uid) || canWipe(fid);
+      }
+
+      // Savings, debt, payments, and bills are shared: both partners can change them.
+      match /savings/{docId} {
+        allow read, delete: if isMember(fid);
+        allow create, update: if isMember(fid)
+          && request.resource.data.uid is string
+          && (request.method == 'update' ? request.resource.data.uid == resource.data.uid : request.resource.data.uid == request.auth.uid)
+          && request.resource.data.type in ['deposit', 'withdraw', 'loan', 'repay']
+          && request.resource.data.amount is number && request.resource.data.amount >= 0
+          && smallText(request.resource.data.get('note', ''), 200)
+          && smallText(request.resource.data.get('borrower', ''), 60)
+          // Debt (loan) interest: none, fixed amount, or weekly compound percent
+          && request.resource.data.get('interestMode', 'none') in ['none', 'fixed', 'weekly']
+          && request.resource.data.get('rate', 0) is number && request.resource.data.get('rate', 0) >= 0;
+      }
+      match /bills/{docId} {
+        allow read, delete: if isMember(fid);
+        allow create, update: if isMember(fid)
+          && request.resource.data.amount is number && request.resource.data.amount >= 0
+          && request.resource.data.dueDate is string && request.resource.data.dueDate.size() == 10
+          && request.resource.data.paid is bool
+          && smallText(request.resource.data.get('title', ''), 80)
+          && smallText(request.resource.data.get('category', ''), 80)
+          && (request.method == 'update' || request.resource.data.uid == request.auth.uid);
       }
     }
 
@@ -64,7 +129,7 @@ service cloud.firestore {
         && request.resource.data.toEmail == request.resource.data.toEmail.lower()
         && iid == request.resource.data.ledgerId + '_' + request.resource.data.toEmail;
       allow delete: if signedIn()
-        && (resource.data.toEmail == myEmail() || isMember(resource.data.ledgerId));
+        && ((resource.data.toEmail == myEmail() && verified()) || isMember(resource.data.ledgerId));
     }
   }
 }

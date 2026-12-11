@@ -41,6 +41,11 @@ function friendly(e) {
     "auth/credential-already-in-use": "Another account already uses this password sign-in.",
     "auth/unauthorized-domain": "This website address is not approved in Firebase. Add it in Authentication > Settings > Authorized domains.",
     "auth/operation-not-supported-in-this-environment": "Google sign-in needs a web server. Run the start script, then open http://localhost:8080.",
+    "auth/invalid-email": "This email address is not valid.",
+    "auth/missing-email": "Type your email first.",
+    "auth/too-many-requests": "Too many tries. Wait a few minutes, then try again.",
+    "auth/network-request-failed": "No internet connection. Check your connection, then try again.",
+    "auth/operation-not-allowed": "This sign-in method is off. Turn it on in Firebase: Authentication > Sign-in method.",
     "permission-denied": "You do not have permission to do this.",
   };
   return map[e?.code] || e?.message || "Something went wrong.";
@@ -212,7 +217,7 @@ function render() {
 
   const views = { profile: viewProfile, overview: viewOverview, daily: viewDaily, savings: viewSavings, bills: viewBills, members: viewMembers };
   const body = (views[r.name] || viewHome)();
-  $app.innerHTML = `<div class="shell">${sidebar(r)}<div>${mobileTop(r)}<main class="main" id="main">${body}</main></div></div>${mobileNav(r)}`;
+  $app.innerHTML = `<div class="shell">${sidebar(r)}<div>${mobileTop(r)}<main class="main" id="main">${verifyBanner()}${body}</main></div></div>${mobileNav(r)}`;
 
   for (const [id, v] of Object.entries(keep)) {
     const el = document.getElementById(id);
@@ -333,13 +338,21 @@ function viewAuth() {
       <form data-form="${signup ? "signup" : "signin"}" class="stack" style="gap:12px">
         ${signup ? `<label>Username<input id="au-name" name="name" required maxlength="40" autocomplete="nickname"></label>` : ""}
         <label>Email<input id="au-email" name="email" type="email" required autocomplete="email"></label>
-        <label>Password<input id="au-pw" name="pw" type="password" required minlength="6" autocomplete="${signup ? "new-password" : "current-password"}"></label>
+        <label>Password<input id="au-pw" name="pw" type="password" required minlength="${signup ? 8 : 6}" autocomplete="${signup ? "new-password" : "current-password"}"></label>
         <button class="b-gold" type="submit">${signup ? "Create account" : "Sign in"}</button>
       </form>
+      ${signup ? "" : `<p class="small" style="text-align:center;margin-top:-6px"><a href="#" data-action="forgot-pw" class="muted" style="font-weight:600">Forgot password?</a></p>`}
       <p class="small muted" style="text-align:center">${signup ? "Do you have an account?" : "New to PalDuo?"}
         <a href="#" data-action="auth-tab" class="gold" style="font-weight:700">${signup ? "Sign in" : "Create an account"}</a></p>
     </section>
   </div></div>`;
+}
+
+/* An email/password account must confirm its email before it can join a ledger (the security rules check this too). */
+function verifyBanner() {
+  if (B.mode === "demo" || !S.user || S.user.emailVerified || !S.user.providers.includes("password")) return "";
+  return `<div class="note verify-note">${icon("mail", 16)}<span class="grow"><b>Check your email.</b> We sent a link to ${esc(S.user.email)}. Click it to verify your account. You need this to join a partner's ledger.</span>
+    <button class="b-sm" data-action="verify-send">Send again</button><button class="b-sm b-green" data-action="verify-check">I clicked the link</button></div>`;
 }
 
 /* ---------------- home ---------------- */
@@ -832,6 +845,23 @@ async function createLedger(name) {
 
 const actions = {
   logout: () => run(() => B.auth.signOut()).then(() => { location.hash = "#/"; }),
+  "forgot-pw": () => modal(`<div class="row">${tile("mail", "#7fe3b8", 44)}<div><h2>Reset your password</h2><p class="small muted">We send a reset link to your email.</p></div></div>
+      <form id="fp-form" class="stack"><input name="email" type="email" required placeholder="Email" aria-label="Email" value="${esc(document.getElementById("au-email")?.value || "")}">
+      <div class="row end"><button type="button" class="b-ghost" data-close>Cancel</button><button class="b-gold" type="submit">Send link</button></div></form>`, (m) => {
+    m.querySelector("[data-close]").onclick = closeModal;
+    m.querySelector("#fp-form").onsubmit = (e) => {
+      e.preventDefault(); const email = new FormData(e.target).get("email").trim(); closeModal();
+      if (B.mode === "demo") return toast("Demo mode: no email is sent.");
+      // the same message for every email, so nobody can test which emails have an account
+      run(() => B.auth.sendReset(email).catch((err) => { if (err.code !== "auth/user-not-found") throw err; }), `If ${email} has an account, a reset link is on its way. Check the spam folder too.`);
+    };
+  }),
+  "verify-send": () => run(() => B.auth.sendVerify(), "Verification email sent. Check the spam folder too."),
+  "verify-check": () => run(async () => {
+    const u = await B.auth.reload();
+    if (!u.emailVerified) throw new Error("Not verified yet. Click the link in the email, then try again.");
+    S.user = u; render();
+  }, "Your email is verified."),
   "auth-tab": () => { S.ui.authTab = S.ui.authTab === "signin" ? "signup" : "signin"; render(); },
   "new-ledger": () => modal(`<div class="row">${tile("ledger", "#facc15", 44)}<h2>New shared ledger</h2></div>
       <form id="nf-modal" class="stack"><input name="name" placeholder="Our Home" required maxlength="50" aria-label="Ledger name">
@@ -897,6 +927,7 @@ const actions = {
   async "accept-invite"(el) {
     const iv = S.myInvites.find((x) => x.id === el.dataset.id);
     await run(async () => {
+      if (B.mode !== "demo" && S.user.providers.includes("password") && !S.user.emailVerified) throw new Error("Verify your email first. Use the green bar at the top of the page.");
       const target = await B.db.get(`ledgers/${iv.ledgerId}`).catch(() => null); // Firebase: the rules also check this
       if (target && (target.members || []).length >= MAX_MEMBERS) throw new Error(`This ledger is full. A ledger has ${MAX_MEMBERS} people only.`);
       await B.db.update(`ledgers/${iv.ledgerId}`, { members: B.db.arrayUnion(S.user.uid), [`memberInfo.${S.user.uid}`]: { ...myInfo(), allowance: 0 } });

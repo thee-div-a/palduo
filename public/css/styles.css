@@ -496,3 +496,6 @@ html[data-theme=light] .b-pdf:hover { background: #d4961c; border-color: #a17112
 
 /* Bills: month filter for "Recently paid" */
 .card-h .month-pick { width: auto; min-height: 32px; height: 32px; margin-left: auto; padding: 4px 30px 4px 10px; font-size: .82rem; border-radius: 10px; }
+
+/* Email check bar (Firebase mode, email/password accounts) */
+.verify-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }

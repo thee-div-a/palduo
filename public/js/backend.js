@@ -10,6 +10,7 @@
 //  auth.setPassword(pw)         changes password, or adds one to a Google-only account
 //  auth.updateProfile({displayName, photoURL})
 //  auth.deleteAccount()
+//  auth.sendVerify() / auth.sendReset(email) / auth.reload()   email checks and password reset
 //  db.watch(colPath, cb, where?) where = [field, "==" | "array-contains", value]
 //  db.list(colPath) / db.get(docPath) / db.add(colPath, data) / db.set(docPath, data, merge?)
 //  db.update(docPath, data)     supports "a.b" paths and db.arrayUnion / arrayRemove / deleteField
@@ -42,6 +43,10 @@ async function createFirebaseBackend() {
   const app = initializeApp(firebaseConfig);
   const fa = A.getAuth(app);
   const fs = F.getFirestore(app);
+  if (USE_EMULATORS && ["localhost", "127.0.0.1"].includes(location.hostname)) {
+    A.connectAuthEmulator(fa, "http://127.0.0.1:9099", { disableWarnings: true });
+    F.connectFirestoreEmulator(fs, "127.0.0.1", 8085);
+  }
   const google = new A.GoogleAuthProvider();
   google.setCustomParameters({ prompt: "select_account" });
 
@@ -51,6 +56,7 @@ async function createFirebaseBackend() {
     displayName: u.displayName || (u.email || "").split("@")[0],
     photoURL: u.photoURL || "",
     providers: u.providerData.map((p) => p.providerId),
+    emailVerified: !!u.emailVerified,
   };
 
   // Run an action. If Firebase asks for a recent login, sign in again and retry once.
@@ -88,8 +94,13 @@ async function createFirebaseBackend() {
     async signUpEmail(name, email, pw) {
       const cred = await A.createUserWithEmailAndPassword(fa, email, pw);
       await A.updateProfile(cred.user, { displayName: name });
+      await A.sendEmailVerification(cred.user).catch((e) => console.warn("verify email", e));
       await cred.user.reload();
     },
+    sendVerify: () => A.sendEmailVerification(fa.currentUser),
+    sendReset: (email) => A.sendPasswordResetEmail(fa, email),
+    // after the user clicks the link in the email: read the new state, and get a new token so the security rules see it
+    async reload() { await fa.currentUser.reload(); await fa.currentUser.getIdToken(true); return norm(fa.currentUser); },
     signOut: () => A.signOut(fa),
     setPassword(pw) {
       const u = fa.currentUser;
@@ -110,9 +121,19 @@ async function createFirebaseBackend() {
     watch(colPath, cb, whereClause) {
       let q = F.collection(fs, colPath);
       if (whereClause) q = F.query(q, F.where(...whereClause));
-      return F.onSnapshot(q,
-        (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
-        (err) => { console.error("watch", colPath, err); cb([]); });
+      // A new ledger can reach the server a moment after its first watch starts. Then the rules
+      // refuse the watch once. Try again a few times before giving up.
+      let unsub = null, stopped = false, tries = 0;
+      const start = () => {
+        unsub = F.onSnapshot(q,
+          (snap) => { tries = 0; cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))); },
+          (err) => {
+            if (!stopped && err.code === "permission-denied" && tries < 4) { tries++; setTimeout(() => { if (!stopped) start(); }, 800 * tries); return; }
+            console.error("watch", colPath, err); cb([]);
+          });
+      };
+      start();
+      return () => { stopped = true; unsub?.(); };
     },
     async list(colPath) {
       const snap = await F.getDocs(F.collection(fs, colPath));
@@ -167,7 +188,7 @@ function createDemoBackend() {
   function currentUser() {
     const email = store.getItem(SESSION);
     const u = email && state.users[email];
-    return u ? { uid: u.uid, email, displayName: u.displayName, photoURL: "", providers: u.providers.slice() } : null;
+    return u ? { uid: u.uid, email, displayName: u.displayName, photoURL: "", providers: u.providers.slice(), emailVerified: true } : null;
   }
   const emit = () => { const u = currentUser(); authListeners.forEach((l) => l(u)); };
   function login(email) { store.setItem(SESSION, email); emit(); }
@@ -196,6 +217,9 @@ function createDemoBackend() {
       save(); login(email);
     },
     async signOut() { store.removeItem(SESSION); emit(); },
+    async sendVerify() {},
+    async sendReset() {},
+    async reload() { return currentUser(); },
     async setPassword(pw) {
       if (pw.length < 6) throw err("auth/weak-password", "Use 6 or more characters.");
       const u = state.users[store.getItem(SESSION)];

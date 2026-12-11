@@ -7,10 +7,12 @@ PalDuo is a website for people who manage money together, for example couples or
 - Overview by day, week, and month.
 - Daily Expenses: allowance for the day, expenses (category, amount), amount left.
 - Savings Tracker: add savings, take out, and debt from savings with interest. Each debt has a borrower name.
-  - **Fixed amount:** you set the interest in pesos. It is added one time. 
-  - **Weekly percent (compound):** At the end of each full week that the debt is not paid,
+  - **Fixed amount:** you set the interest in pesos. It is added one time. ₱1,000 + ₱50 = ₱1,050.
+  - **Weekly percent (compound):** you set a percent. At the end of each full week that the debt is not paid,
     the percent is added to the full amount that is still owed, including the interest from past weeks.
-- Expected Expenses: bills with amount, due date, and who pays.
+    The count starts on the pay-back date (or on the borrow date if you do not set one).
+    A partial payment makes the amount owed smaller, so the interest after it is calculated on the smaller amount.
+- Expected Expenses: bills (the category is the bill name) with amount, due date, and who pays.
 - Bill reminders 3 days before each due date. Each bill is one time: click "Paid" when you pay it, and "Undo" if you clicked by mistake. The same bill cannot be added or paid two times.
 - Reports: on a ledger's Overview, click "Report". Choose Day, Week, Month, Year, or Everything, then download an Excel file (.xlsx, 6 sheets) or a simple PDF. For the PDF, your browser opens its print window at once: choose "Save as PDF".
 - Daily: both partner cards have the same layout. You can change only your own card; your partner's card is read-only for you.
@@ -97,7 +99,9 @@ If `git remote add` says "remote origin already exists", skip that line.
 The `.gitignore` keeps logs, `node_modules`, `.env` files, and zip files out of the repository.
 Note: the Firebase web keys in `public/js/config.js` are not secret. Firestore security rules protect the data.
 
-## Set up Firebase (real Google sign-in and shared data)
+## Set up Firebase (real sign-in and shared data)
+
+Short version: see `GO-LIVE.md` (step by step, with the expected result of each step).
 
 ### 1. Make the Firebase project
 
