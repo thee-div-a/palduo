@@ -3,17 +3,19 @@
 PalDuo is a website for people who manage money together, for example couples or housemates.
 
 - Sign in with Google (or email and password).
-- Shared ledgers for two partners. Each ledger has 2 members only: you and the partner you invite by email.
+- Shared ledgers for two partners. Each ledger has 2 people only: you and the partner you invite by email. On Home, filter your ledgers by Owner or Partner.
 - Overview by day, week, and month.
 - Daily Expenses: allowance for the day, expenses (category, amount), amount left.
 - Savings Tracker: add savings, take out, and debt from savings with interest. Each debt has a borrower name.
-  - **Fixed amount:** you set the interest in pesos. It is added one time. ₱1,000 + ₱50 = ₱1,050.
-  - **Weekly percent (compound):** you set a percent. At the end of each full week that the debt is not paid,
+  - **Fixed amount:** you set the interest in pesos. It is added one time. 
+  - **Weekly percent (compound):** At the end of each full week that the debt is not paid,
     the percent is added to the full amount that is still owed, including the interest from past weeks.
-    The count starts on the pay-back date (or on the borrow date if you do not set one).
-    A partial payment makes the amount owed smaller, so the interest after it is calculated on the smaller amount.
-- Expected Expenses: bills (the category is the bill name) with due date, repeat (weekly, monthly, yearly), and who pays.
-- Bill reminders 3 days before each due date.
+- Expected Expenses: bills with amount, due date, and who pays.
+- Bill reminders 3 days before each due date. Each bill is one time: click "Paid" when you pay it, and "Undo" if you clicked by mistake. The same bill cannot be added or paid two times.
+- Reports: on a ledger's Overview, click "Report". Choose Day, Week, Month, Year, or Everything, then download an Excel file (.xlsx, 6 sheets) or a simple PDF. For the PDF, your browser opens its print window at once: choose "Save as PDF".
+- Daily: both partner cards have the same layout. You can change only your own card; your partner's card is read-only for you.
+- Bills: "Recently paid" has a month filter. Choose a month (or "All months") to see the bills that you paid in that month and their total.
+- Savings: when a debt is fully paid, it leaves the Debt list and stays in History with a "Paid" label.
 - Profile: change photo, username, password. Log out. Delete account.
 - Light mode and dark mode. Use the sun or moon button (sidebar, top bar, or sign-in page). PalDuo keeps your choice.
 
@@ -58,7 +60,7 @@ Demo mode starts when `apiKey` in `public/js/config.js` is empty.
 
 ## Bill reminders
 
-PalDuo reminds you when a bill is due in 3 days or less, or is overdue. It reminds every member of the ledger.
+PalDuo reminds you when a bill is due in 3 days or less, or is overdue. It reminds both partners in the ledger. The "Bills due" box and the "Next bills" slideshow use the same bills.
 
 - In the app: a "Bill reminders" card on Home, Overview, and Bills, a count in the sidebar, and a short message when you open PalDuo.
 - Browser alerts: click **Turn on browser alerts** and allow notifications. PalDuo then shows one alert per bill per day. It checks again every hour while PalDuo is open (also in a background tab).

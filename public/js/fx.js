@@ -1,7 +1,7 @@
 // PalDuo visual effects: border glow that follows the pointer, and a glowing cursor.
 // Mouse only. Touch screens and "reduce motion" keep the normal cursor.
 (() => {
-  // 1. Border glow and landing parallax. One update per frame (requestAnimationFrame), not per mouse event.
+  // 1. Border glow. One update per frame (requestAnimationFrame), not per mouse event.
   let pe = null, queued = false;
   function paint() {
     queued = false; const e = pe; if (!e) return;
@@ -10,11 +10,6 @@
       const r = card.getBoundingClientRect();
       card.style.setProperty("--mx", `${e.clientX - r.left}px`);
       card.style.setProperty("--my", `${e.clientY - r.top}px`);
-    }
-    const auth = e.target.closest?.(".auth");
-    if (auth) {
-      auth.style.setProperty("--px", (e.clientX / innerWidth - 0.5).toFixed(3));
-      auth.style.setProperty("--py", (e.clientY / innerHeight - 0.5).toFixed(3));
     }
   }
   document.addEventListener("pointermove", (e) => { pe = e; if (!queued) { queued = true; requestAnimationFrame(paint); } }, { passive: true });

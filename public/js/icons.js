@@ -7,6 +7,8 @@ const ICONS = {
   overview: '<rect x="3" y="3" width="7.5" height="9" rx="2"/><rect x="13.5" y="3" width="7.5" height="5" rx="2"/><rect x="13.5" y="11" width="7.5" height="10" rx="2"/><rect x="3" y="15" width="7.5" height="6" rx="2"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',
   piggy: '<path d="M4 12a7 5.6 0 0 1 7-5.6h2c1.7 0 3.2.5 4.3 1.4L19.5 6v3.4c.6.6 1 1.2 1.2 1.9H22v3.4h-1.6a6 6 0 0 1-2.4 2.4V20h-3v-1.6h-4V20H8v-2.6A5.5 5.5 0 0 1 4 12z"/><path d="M4 12c-1.1 0-2-.8-2-2"/><path d="M10 9.4h3"/><circle cx="16.4" cy="11" r=".9" fill="currentColor" stroke="none"/>',
+  sheet: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M3.5 9h17M3.5 14.5h17M9.5 9v11.5"/>',
+  filePdf: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 11v6M9.5 14.5 12 17l2.5-2.5"/>',
   receipt: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18 14.6a6.5 6.5 0 0 1 3.5 5.4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',

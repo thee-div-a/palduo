@@ -8,7 +8,7 @@ let B; // backend
 const S = {
   user: null, profile: null, ledgers: [], myInvites: [], ready: false,
   allBills: {}, ledgerId: null, data: { days: [], expenses: [], savings: [], bills: [], sentInvites: [] },
-  ui: { period: "week", anchor: today(), dailyDate: today(), saveTab: "deposit", authTab: "signin" },
+  ui: { period: "week", anchor: today(), dailyDate: today(), saveTab: "deposit", authTab: "signin", ledgerFilter: "all", paidMonth: today().slice(0, 7), slide: 0, day: today() },
 };
 let globalSubs = [], ledgerSubs = [], lastKey = "", motionKey = "", motionAt = 0, sideAt = 0;
 let billSubs = {}; let remindedThisLoad = false;
@@ -80,7 +80,7 @@ const head = (eyebrow, title, sub, right = "") => `<div class="head"><div>
 const ledger = () => S.ledgers.find((f) => f.id === S.ledgerId);
 const fpath = (sub) => `ledgers/${S.ledgerId}/${sub}`;
 const memberIds = () => ledger()?.members || [];
-const info = (uid) => ledger()?.memberInfo?.[uid] || { name: "Former member" };
+const info = (uid) => ledger()?.memberInfo?.[uid] || { name: "Former partner" };
 const myInfo = () => ({ name: S.profile?.username || S.user.displayName, photo: S.profile?.photo ?? S.user.photoURL ?? "", email: S.user.email });
 function allowanceFor(uid, date) {
   const d = S.data.days.find((x) => x.id === `${date}_${uid}`);
@@ -188,8 +188,14 @@ function reminderCard(ledgerId) {
 /* Render                                                              */
 /* ================================================================== */
 function render() {
+  // When the app stays open past midnight, move "today" views to the new day.
+  if (S.ui.day !== today()) {
+    if (S.ui.anchor === S.ui.day) S.ui.anchor = today();
+    if (S.ui.dailyDate === S.ui.day) S.ui.dailyDate = today();
+    S.ui.day = today();
+  }
   const r = route();
-  const key = location.hash + "|" + S.ui.dailyDate + "|" + S.ui.period + S.ui.anchor + S.ui.saveTab + S.ui.authTab;
+  const key = location.hash + "|" + S.ui.dailyDate + "|" + S.ui.period + S.ui.anchor + S.ui.saveTab + S.ui.authTab + S.ui.ledgerFilter + S.ui.paidMonth;
   const keep = {}; let focusId = null;
   if (key === lastKey) { // keep what the user is typing when live data arrives
     $app.querySelectorAll("input[id], select[id], textarea[id]").forEach((el) => { if (el.type !== "file") keep[el.id] = el.type === "checkbox" ? el.checked : el.value; });
@@ -197,7 +203,7 @@ function render() {
   }
   lastKey = key;
 
-  if (!S.user) { $app.innerHTML = viewAuth(); ambient(); return; }
+  if (!S.user) { $app.innerHTML = viewAuth(); return; }
   if (!S.ready) { $app.innerHTML = `<div class="loader">${logoMark(64)}<span>Opening your ledgers…</span></div>`; return; }
   if (r.ledgerId) {
     if (!S.ledgers.some((f) => f.id === r.ledgerId)) { location.hash = "#/"; return; }
@@ -222,7 +228,7 @@ function render() {
 }
 /* Page motion: the landing-page entrance, used on every page */
 function ambient() {
-  document.querySelectorAll("#main .bento > .card, .auth .bento > .card").forEach((c, i) => {
+  document.querySelectorAll("#main .bento > .card").forEach((c, i) => {
     if (c.querySelector(":scope > .hero-art")) return;
     const r = (n) => ((i + 1) * n * 9301 + 49297) % 233280 / 233280; // fixed "random" value for each box
     c.insertAdjacentHTML("afterbegin", `<div class="hero-art amb" aria-hidden="true" style="--sd:${(r(3) * -12).toFixed(1)}s">
@@ -258,7 +264,7 @@ function enterMotion(elapsed) {
   enterMotion.timer = setTimeout(() => document.getElementById("main")?.classList.remove("entering"), 2400 - elapsed);
 }
 
-const LEDGER_TABS = [["overview", "overview", "Overview"], ["daily", "sun", "Daily"], ["savings", "piggy", "Savings"], ["bills", "receipt", "Bills"], ["members", "users", "Members"]];
+const LEDGER_TABS = [["overview", "overview", "Overview"], ["daily", "sun", "Daily"], ["savings", "piggy", "Savings"], ["bills", "receipt", "Bills"], ["members", "users", "Partners"]];
 const tabHref = (fid, k) => `#/l/${fid}${k === "overview" ? "" : "/" + k}`;
 
 function sidebar(r) {
@@ -308,12 +314,12 @@ function viewAuth() {
       <div class="hero-art" aria-hidden="true"><div class="coin-big">${logoMark(380)}</div><i class="mote m1"></i><i class="mote m2"></i><i class="mote m3"></i></div>
       <div class="rise" style="--d:0">${brand(46)}</div>
       <h1 class="rise" style="--d:1">Money is easier<br><span class="shine">together.</span></h1>
-      <p class="muted rise" style="--d:2;max-width:44ch;font-size:1.02rem">Paldo starts with two. PalDuo helps partners share allowances, savings, debts, and bills.</p>
+      <p class="muted rise" style="--d:2;max-width:44ch;font-size:1.02rem">Paldo starts with two. Manage your finances together.</p>
       <div class="feat">
-        ${[["ledger", "#facc15", "Shared ledgers", "Make a ledger. Invite your partner or housemate."],
-           ["sun", "#fde047", "Daily allowance", "Allowance, expenses, and what is left, for each person."],
-           ["piggy", "#7fe3b8", "Savings and debt", "Save, take out, or borrow with a fixed or weekly interest."],
-           ["receipt", "#a3e635", "Expected expenses", "Record bills and see what is due next."]].map(([ic, c, t, d], i) =>
+        ${[["ledger", "#facc15", "Shared Ledgers", "Create a ledger and invite your partner. Be financially responsible."],
+           ["sun", "#fde047", "Daily Allowance", "Allowance, expenses, and what is left, for each person."],
+           ["piggy", "#7fe3b8", "Savings and Debt", "Save, take out, or borrow with a fixed or weekly interest."],
+           ["receipt", "#a3e635", "Expected Expenses", "Record bills and see what is due next."]].map(([ic, c, t, d], i) =>
           `<div class="rise" style="--d:${3 + i}">${tile(ic, c, 40)}<div><b>${t}</b><p class="small muted">${d}</p></div></div>`).join("")}
       </div>
     </section>
@@ -337,6 +343,20 @@ function viewAuth() {
 }
 
 /* ---------------- home ---------------- */
+/* Home filter: all ledgers, the ones I own, or the ones where I am the partner */
+const isOwner = (f) => f.ownerId === S.user.uid;
+function shownLedgers() {
+  const k = S.ui.ledgerFilter;
+  return S.ledgers.filter((f) => k === "owner" ? isOwner(f) : k === "partner" ? !isOwner(f) : true);
+}
+function ledgerFilterBar() {
+  const n = { all: S.ledgers.length, owner: S.ledgers.filter(isOwner).length, partner: S.ledgers.filter((f) => !isOwner(f)).length };
+  const shown = shownLedgers().length;
+  return `<div class="ledger-bar c12"><h3>${icon("ledger", 16)} Your ledgers</h3>
+    <div class="seg" role="group" aria-label="Show ledgers">${[["all", "All"], ["owner", "Owner"], ["partner", "Partner"]].map(([k, l]) =>
+      `<button class="${S.ui.ledgerFilter === k ? "on" : ""}" data-action="ledger-filter" data-f="${k}" aria-pressed="${S.ui.ledgerFilter === k}">${l} <span class="faint num">${n[k]}</span></button>`).join("")}</div></div>
+    ${shown ? "" : `<p class="c12 small muted" style="padding:0 4px">${S.ui.ledgerFilter === "owner" ? "You do not own a ledger yet." : "You are not a partner in another person's ledger yet."}</p>`}`;
+}
 function viewHome() {
   const me = myInfo();
   return head(`${icon("calendar", 16)} ${esc(parse(today()).toLocaleDateString(LOCALE, { weekday: "long", month: "long", day: "numeric" }))}`,
@@ -349,23 +369,24 @@ function viewHome() {
         <div class="grow"><p class="t"><span class="muted">${esc(iv.fromName)} invited you to</span> ${esc(iv.ledgerName)}</p><p class="s">${esc(new Date(iv.createdAt).toLocaleString(LOCALE))}</p></div>
         <button class="b-sm b-green" data-action="accept-invite" data-id="${iv.id}">${icon("check", 16)} Accept</button>
         <button class="b-sm b-ghost" data-action="decline-invite" data-id="${iv.id}">Decline</button></div>`).join("")}</div></section>` : ""}
-    ${S.ledgers.map((f, i) => {
+    ${S.ledgers.length ? ledgerFilterBar() : ""}
+    ${shownLedgers().map((f, i) => {
       const ids = f.members || []; const owner = f.ownerId === S.user.uid;
-      return `<a class="card ledger-card ${i === 0 ? "felt" : ""} c4" href="${tabHref(f.id, "overview")}">
+      return `<a class="card ledger-card felt c4" href="${tabHref(f.id, "overview")}">
         <div class="row between"><span class="fi">${icon("ledger", 22)}</span>
-          <span class="chip ${owner ? "gold" : "green"}">${icon(owner ? "crown" : "user", 12)} ${owner ? "Owner" : "Member"}</span></div>
-        <div><h2 style="font-size:1.35rem">${esc(f.name)}</h2><p class="small muted" style="margin-top:4px">${ids.length} ${ids.length === 1 ? "member" : "members"}</p></div>
+          <span class="chip ${owner ? "gold" : "green"}">${icon(owner ? "crown" : "user", 12)} ${owner ? "Owner" : "Partner"}</span></div>
+        <div><h2 style="font-size:1.35rem">${esc(f.name)}</h2><p class="small muted" style="margin-top:4px">${ids.length === 1 ? "Only you. Invite your partner." : "You and your partner"}</p></div>
         <div class="row between"><div class="avatars">${ids.map((u) => avatar(f.memberInfo?.[u], 32)).join("")}</div><span class="gold">${icon("arrowR", 20)}</span></div>
       </a>`;
     }).join("")}
     <section class="card c4" style="border-style:dashed;justify-content:center">
       <span class="fi" style="background:rgba(127,227,184,.12);color:var(--g-300)">${icon("plus", 22)}</span>
       <div><h2>New shared ledger</h2></div>
-      <form data-form="new-ledger" class="row"><input id="nf-name" name="name" placeholder="Our Home" required maxlength="50" aria-label="Ledger name"><button class="b-gold" type="submit">Create</button></form>
+      <form data-form="new-ledger" class="row"><input id="nf-name" name="name" placeholder="Ledger's name" required maxlength="50" aria-label="Ledger name"><button class="b-gold" type="submit">Create</button></form>
     </section>
     ${!S.ledgers.length ? `<section class="card c8"><div class="card-h"><h3>${icon("sparkle", 16)} How to start</h3></div>
       <div class="list">
-        ${[["1", "Make a ledger for your home or your goal."], ["2", "Open Members and invite your partner by email."], ["3", "Each of you logs a daily allowance and expenses."]].map(([n, t]) =>
+        ${[["1", "Make a ledger for your home or your goal."], ["2", "Open Partners and invite your partner by email."], ["3", "Each of you logs a daily allowance and expenses."]].map(([n, t]) =>
           `<div class="item"><span class="tile num" style="--c:#facc15;--s:32px;font-weight:700">${n}</span><span>${t}</span></div>`).join("")}
       </div>
       ${DEMO ? `<p class="small gold">Demo: invite duke@demo.palduo, then log out and sign in as Duke to accept.</p>` : ""}</section>` : ""}
@@ -380,7 +401,7 @@ function periodNav() {
     <div class="row" style="gap:6px"><button class="b-icon" data-action="shift" data-d="-1" aria-label="Previous">${icon("chevL")}</button>
       <b class="num" style="min-width:150px;text-align:center;font-size:1rem">${esc(periodLabel(period, anchor))}</b>
       <button class="b-icon" data-action="shift" data-d="1" aria-label="Next">${icon("chevR")}</button>
-      <button class="b-sm b-ghost" data-action="go-today">Today</button></div></div>`;
+      <button class="b-sm b-ghost" data-action="go-today"></button></div></div>`;
 }
 function ring(pct, over) {
   const r = 58, c = 2 * Math.PI * r, v = Math.min(100, pct);
@@ -417,11 +438,13 @@ function viewOverview() {
   const maxC = Math.max(1, ...cats.map((c) => c[1]));
   const sv = savingsSummary();
   const upcoming = S.data.bills.filter((b) => !b.paid).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-  const dueInPeriod = sum(upcoming.filter((b) => b.dueDate >= start && b.dueDate <= end), (b) => b.amount);
+  // unpaid bills due by the end of this period; overdue bills are still due, so they count too
+  const dueList = upcoming.filter((b) => b.dueDate <= end && (b.dueDate >= start || b.dueDate < today()));
+  const dueInPeriod = sum(dueList, (b) => b.amount);
   const byDate = Object.entries(groupBy(exps, (e) => e.date)).sort((a, b) => b[0].localeCompare(a[0]));
   const word = { day: "today", week: "this week", month: "this month" }[period];
 
-  return head(`${icon("overview", 16)} Overview`, esc(f.name), "", periodNav()) + `
+  return head(`${icon("overview", 16)} Overview`, esc(f.name), "", `<div class="row wrap">${periodNav()}<button class="b-gold" data-action="report">${icon("receipt", 16)} Report</button></div>`) + `
   <div class="bento">
     ${reminderCard(f.id)}
     <section class="card felt c5">
@@ -457,10 +480,10 @@ function viewOverview() {
       <span class="n-lg">${moneyHTML(sv.balance)}</span>
       <p class="small muted">Open debt <b class="num gold">${money(sv.openDebt)}</b></p>
     </a>
-    <a class="card c3" href="${tabHref(f.id, "bills")}">
+    <a class="card gilt c3" href="${tabHref(f.id, "bills")}">
       <div class="card-h"><h3>${icon("receipt", 16)} Bills due</h3><span class="gold">${icon("arrowR", 16)}</span></div>
       <span class="n-lg">${moneyHTML(dueInPeriod)}</span>
-      <p class="small muted">${upcoming[0] ? `Next: ${esc(billName(upcoming[0]))}, ${relDay(upcoming[0].dueDate)}` : "No unpaid bills."}</p>
+      ${billSlides(upcoming, "Next", false, false)}
     </a>
     <section class="card c12">
       <div class="card-h"><h3>${icon("receipt", 16)} Expenses ${word}</h3><a href="${tabHref(f.id, "daily")}">${icon("plus", 14)} Add expense</a></div>
@@ -491,23 +514,28 @@ function viewDaily() {
     const list = S.data.expenses.filter((e) => e.uid === uid && e.date === d).sort((a, b) => b.createdAt - a.createdAt);
     const spent = sum(list, (e) => e.amount); const left = num(allowance - spent);
     const pct = allowance ? Math.min(100, (spent / allowance) * 100) : (spent ? 100 : 0);
-    return `<section class="card ${me ? "felt" : ""} c6">
-      <div class="row">${avatar(i, 46)}<div class="grow"><h2>${esc(i.name)}</h2><p class="small muted">${me ? "You" : "Partner"} · ${prettyDate(d)}</p></div>${me ? `<span class="chip gold">You</span>` : ""}</div>
+    // both cards use the same design; a partner's controls show, but only the owner of the card can use them
+    const k = me ? "" : "p-"; const lock = me ? "" : " disabled";
+    return `<section class="card felt c6">
+      <div class="row">${avatar(i, 46)}<div class="grow"><h2>${esc(i.name)}</h2><p class="small muted">${me ? "You" : "Partner"} · ${prettyDate(d)}</p></div><span class="chip ${me ? "gold" : "green"}">${me ? "You" : "Partner"}</span></div>
       <div class="trio">
         <div class="well"><span class="label">Allowance</span><span class="n-md">${moneyHTML(allowance)}</span></div>
         <div class="well"><span class="label">Expenses</span><span class="n-md">${moneyHTML(spent)}</span></div>
         <div class="well" style="${left < 0 ? "border-color:rgba(255,138,122,.4)" : "border-color:rgba(250,204,21,.3)"}"><span class="label">Amount left</span><span class="n-md ${left < 0 ? "red" : "gold"}">${moneyHTML(left)}</span></div>
       </div>
       <div class="meter ${left < 0 ? "over" : ""}"><i style="width:${pct}%"></i></div>
-      ${me ? `<form data-form="allowance" class="fgrid">
-          <label>Allowance for this day<input id="al-${d}" name="allowance" type="number" min="0" step="0.01" value="${allowance || ""}" placeholder="0.00" required inputmode="decimal"></label>
-          <label class="check"><input id="al-def" name="def" type="checkbox"> Use every day</label>
+      <fieldset class="card-forms"${lock}>
+        <form ${me ? `data-form="allowance"` : `onsubmit="return false"`} class="fgrid">
+          <label>Allowance for this day<input id="${k}al-${d}" name="allowance" type="number" min="0" step="0.01" value="${allowance || ""}" placeholder="0.00" required inputmode="decimal"></label>
+          <label class="check"><input id="${k}al-def" name="def" type="checkbox"> Use every day</label>
           <button type="submit">${icon("check", 16)} Save allowance</button></form>
-        <form data-form="expense" class="fgrid" style="border-top:1px solid var(--line);padding-top:14px">
-          <label>Category<select id="ex-cat" name="category">${EXPENSE_CATEGORIES.map((c) => `<option>${esc(c)}</option>`).join("")}</select></label>
-          <label>Amount<input id="ex-amt" name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00" inputmode="decimal"></label>
-          <label>Note<input id="ex-note" name="note" maxlength="80" placeholder="Lunch"></label>
-          <button class="b-gold" type="submit">${icon("plus", 16)} Add expense</button></form>` : ""}
+        <form ${me ? `data-form="expense"` : `onsubmit="return false"`} class="fgrid" style="border-top:1px solid var(--line);padding-top:14px">
+          <label>Category<select id="${k}ex-cat" name="category">${EXPENSE_CATEGORIES.map((c) => `<option>${esc(c)}</option>`).join("")}</select></label>
+          <label>Amount<input id="${k}ex-amt" name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00" inputmode="decimal"></label>
+          <label>Note<input id="${k}ex-note" name="note" maxlength="80" placeholder="Lunch"></label>
+          <button class="b-gold" type="submit">${icon("plus", 16)} Add expense</button></form>
+        ${me ? "" : `<p class="tiny muted lock-note">${icon("alert", 13)} Only ${esc(i.name)} can change this card.</p>`}
+      </fieldset>
       <div class="list">${list.length ? list.map((e) => expenseItem(e, me)).join("") : empty("receipt", me ? "No expenses for this day yet." : "No expenses for this day.")}</div>
     </section>`;
   }).join("")}</div>`;
@@ -569,8 +597,7 @@ function viewSavings() {
       </div>
       ${tab === "loan" ? `
             <form data-form="loan" class="fgrid">
-        <label>Borrower<input id="ln-who" name="borrower" maxlength="40" placeholder="${esc(myInfo().name)}" list="ln-people" autocomplete="off">
-          <datalist id="ln-people">${memberIds().map((u) => `<option value="${esc(info(u).name)}">`).join("")}</datalist></label>
+        <label>Borrower<input id="ln-who" name="borrower" maxlength="40" placeholder="Name" autocomplete="off"></label>
         <label>Amount<input id="ln-amt" name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00" inputmode="decimal"></label>
         <label>Date<input id="ln-date" name="date" type="date" value="${today()}" required></label>
         <label>Reason<input id="ln-note" name="note" maxlength="80" placeholder="(Optional)"></label>
@@ -588,7 +615,7 @@ function viewSavings() {
         <button class="${tab === "deposit" ? "b-green" : "b-gold"}" type="submit">${icon(tab === "deposit" ? "in" : "out", 16)} ${tab === "deposit" ? "Add to savings" : "Take out"}</button>
       </form>`}
       <div class="card-h" style="margin-top:6px"><h3>${icon("coins", 16)} Debt</h3><span class="chip ${open ? "gold" : "green"}">${open} open</span></div>
-      <div class="list">${sv.loans.length ? sv.loans.sort((a, b) => a.st.settled - b.st.settled || b.date.localeCompare(a.date)).map((l) => {
+      <div class="list">${open ? sv.loans.filter((l) => !l.st.settled).sort((a, b) => b.date.localeCompare(a.date)).map((l) => {
         const overdue = !l.st.settled && l.dueDate && l.dueDate < today();
         return `<div class="item" style="flex-wrap:wrap;align-items:flex-start">
           ${avatar(memberByName(l.who) || { name: l.who }, 36)}
@@ -603,15 +630,18 @@ function viewSavings() {
             ${l.st.settled ? "" : `<form data-form="repay" data-loan="${l.id}" class="row" style="gap:6px"><input id="rp-${l.id}" name="amount" type="number" min="0.01" step="0.01" placeholder="Amount" style="width:130px;min-height:34px" required aria-label="Payment amount"><button class="b-sm b-green" type="submit">Pay</button><button class="b-sm" type="button" data-action="repay-all" data-id="${l.id}" data-amt="${l.st.balance}">Pay all</button></form>`}
             <button class="b-sm b-ghost b-icon" data-action="del-loan" data-id="${l.id}" aria-label="Delete debt" title="Delete">${icon("trash", 16)}</button></div>
         </div>`;
-      }).join("") : empty("coins", "No debt.")}</div>
+      }).join("") : empty("coins", sv.loans.length ? "No open debt. Paid debts are in History." : "No debt.")}</div>
     </section>
     <section class="card c12">
       <div class="card-h"><h3>${icon("clock", 16)} History</h3></div>
       <div class="list">${history.length ? history.slice(0, 50).map((x) => {
         const [ic, c, l, cls, sign] = TYPE[x.type];
+        const paidLoan = x.type === "loan" && sv.loans.find((y) => y.id === x.id)?.st.settled;
         return `<div class="item">${tile(ic, c, 38)}
           <div class="grow"><p class="t">${l}${x.type === "loan" ? ` · ${esc(borrowerOf(x))}` : x.type === "repay" && S.data.savings.find((y) => y.id === x.loanId) ? ` · ${esc(borrowerOf(S.data.savings.find((y) => y.id === x.loanId)))}` : ""}${x.note ? ` · <span class="muted" style="font-weight:500">${esc(x.note)}</span>` : ""}</p><p class="s">${esc(info(x.uid).name)} · ${prettyDate(x.date)}</p></div>
+          ${paidLoan ? `<span class="chip green">${icon("check", 12)} Paid</span>` : ""}
           <b class="amt ${cls}">${sign}${money(x.amount)}</b>
+          ${paidLoan ? `<div class="acts"><button class="b-ghost b-icon b-sm" data-action="del-loan" data-id="${x.id}" aria-label="Delete debt" title="Delete">${icon("trash", 16)}</button></div>` : ""}
           ${x.type !== "loan" && x.uid === S.user.uid ? `<div class="acts"><button class="b-ghost b-icon b-sm" data-action="del-saving" data-id="${x.id}" aria-label="Delete record" title="Delete">${icon("trash", 16)}</button></div>` : ""}</div>`;
       }).join("") : empty("piggy", "No savings yet. Add your first amount above.")}</div>
     </section>
@@ -625,8 +655,8 @@ function syncDebtFields() {
   wrap.style.opacity = none ? .4 : 1; rate.disabled = none; rate.required = !none;
   document.getElementById("ln-rate-lbl").textContent = mode.value === "weekly" ? "Percent per week (%)" : "Interest amount (₱)";
   rate.placeholder = mode.value === "weekly" ? "Input interest" : "Input interest";
-  help.textContent = mode.value === "fixed" ? "Fixed: you set the interest in pesos. It is added one time."
-    : mode.value === "weekly" ? "Weekly: you set a percent. At the end of each full week that the debt is not paid, the percent is added to the full amount owed, including past interest. The count starts on the pay-back date (or on the borrow date if it is empty)."
+  help.textContent = mode.value === "fixed" ? "Fixed: You set the interest in pesos. It is added one time."
+    : mode.value === "weekly" ? "Weekly: At the end of each full week that the debt is not paid, the percent is added to the full amount owed, including past interest."
     : "";
 }
 
@@ -636,19 +666,26 @@ function viewBills() {
   const bills = S.data.bills;
   const unpaid = bills.filter((b) => !b.paid).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   const overdue = unpaid.filter((b) => b.dueDate < t);
-  const soon = unpaid.filter((b) => b.dueDate >= t && b.dueDate <= addDays(t, 30));
-  const later = unpaid.filter((b) => b.dueDate > addDays(t, 30));
-  const paid = bills.filter((b) => b.paid).sort((a, b) => (b.paidOn || "").localeCompare(a.paidOn || "")).slice(0, 12);
+  const upcoming = unpaid.filter((b) => b.dueDate >= t);
+  // Recently paid: filter by the month the bill was paid ("all" shows every paid bill)
+  const pm = S.ui.paidMonth;
+  const allPaid = bills.filter((b) => b.paid).sort((a, b) => (b.paidOn || "").localeCompare(a.paidOn || ""));
+  const paid = pm === "all" ? allPaid : allPaid.filter((b) => (b.paidOn || "").slice(0, 7) === pm);
+  const monthName = (ym) => new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1).toLocaleDateString(LOCALE, { month: "long", year: "numeric" });
+  const months = [...new Set([t.slice(0, 7), pm, ...allPaid.map((b) => (b.paidOn || "").slice(0, 7))])].filter((m) => /^\d{4}-\d{2}$/.test(m)).sort().reverse();
+  const monthPick = `<select id="paid-month" data-change="paid-month" aria-label="Month paid" class="month-pick">
+      <option value="all" ${pm === "all" ? "selected" : ""}>All months</option>
+      ${months.map((m) => `<option value="${m}" ${m === pm ? "selected" : ""}>${esc(monthName(m))}</option>`).join("")}</select>`;
   const dueMonth = sum(unpaid.filter((b) => b.dueDate >= ms && b.dueDate <= me), (b) => b.amount);
   const paidMonth = sum(bills.filter((b) => b.paid && b.paidOn >= ms && b.paidOn <= me), (b) => b.amount);
   const who = (b) => !b.assignee || b.assignee === "shared" ? "Shared" : info(b.assignee).name;
   const item = (b) => `<div class="item">${catTile(b.category, 38)}
-      <div class="grow"><p class="t">${esc(billName(b))}${b.repeat && b.repeat !== "none" ? ` <span class="chip" style="margin-left:4px">${icon("repeat", 11)} ${b.repeat}</span>` : ""}</p>
+      <div class="grow"><p class="t">${esc(billName(b))}</p>
         <p class="s ${!b.paid && b.dueDate < t ? "red" : ""}">${b.paid ? `Paid ${shortDate(b.paidOn)}` : `Due ${prettyDate(b.dueDate)}, ${relDay(b.dueDate)}`} · ${esc(who(b))}</p></div>
       <span class="amt">${money(b.amount)}</span>
       ${b.paid ? `<button class="b-sm b-ghost" data-action="unpay-bill" data-id="${b.id}">${icon("undo", 15)} Undo</button>` : `<button class="b-sm b-green" data-action="pay-bill" data-id="${b.id}">${icon("check", 15)} Paid</button>`}
       <div class="acts"><button class="b-ghost b-icon b-sm" data-action="del-bill" data-id="${b.id}" aria-label="Delete bill" title="Delete">${icon("trash", 16)}</button></div></div>`;
-  const block = (title, ic, list, emptyText) => `<div class="card-h"><h3>${icon(ic, 16)} ${title}</h3><span class="num small faint">${money(sum(list, (b) => b.amount))}</span></div>
+  const block = (title, ic, list, emptyText, extra = "") => `<div class="card-h"><h3>${icon(ic, 16)} ${title}</h3>${extra}<span class="num small faint">${money(sum(list, (b) => b.amount))}</span></div>
       <div class="list">${list.length ? list.map(item).join("") : empty("check", emptyText)}</div>`;
   return head(`${icon("receipt", 16)} Expected expenses`, "Bills", "") + `
   <div class="bento">
@@ -656,43 +693,67 @@ function viewBills() {
     <section class="card felt c3"><div class="card-h"><h3>Due this month</h3></div><span class="n-lg">${moneyHTML(dueMonth)}</span></section>
     <section class="card c3"><div class="card-h"><h3>Paid this month</h3></div><span class="n-lg green">${moneyHTML(paidMonth)}</span></section>
     <section class="card ${overdue.length ? "warn" : ""} c3"><div class="card-h"><h3>Overdue</h3>${overdue.length ? `<span class="red">${icon("alert", 16)}</span>` : ""}</div><span class="n-lg ${overdue.length ? "red" : ""}">${moneyHTML(sum(overdue, (b) => b.amount))}</span><p class="tiny faint">${overdue.length} ${overdue.length === 1 ? "bill" : "bills"}</p></section>
-    <section class="card gilt c3"><div class="card-h"><h3>Next bill</h3></div><span class="n-md" style="font-family:var(--display)">${unpaid[0] ? esc(billName(unpaid[0])) : "None"}</span><p class="small muted">${unpaid[0] ? `${money(unpaid[0].amount)}, ${relDay(unpaid[0].dueDate)}` : "You are all set."}</p></section>
+    <section class="card gilt c3"><div class="card-h"><h3>${unpaid.length > 1 ? "Next bills" : "Next bill"}</h3></div>${unpaid.length ? billSlides(unpaid, "", true) : `<span class="n-md" style="font-family:var(--display)">None</span><p class="small muted">No unpaid bills.</p>`}</section>
     <section class="card c12">
       <div class="card-h"><h3>${icon("plus", 16)} Add a bill</h3></div>
       <form data-form="bill" class="fgrid">
         <label>Category<select id="bl-cat" name="category">${BILL_CATEGORIES.map((c) => `<option>${esc(c)}</option>`).join("")}</select></label>
         <label>Amount<input id="bl-amt" name="amount" type="number" min="0" step="0.01" required placeholder="0.00" inputmode="decimal"></label>
         <label>Due date<input id="bl-due" name="dueDate" type="date" value="${t}" required></label>
-        <label>Repeats<select id="bl-rep" name="repeat"><option value="none">One time</option><option value="weekly">Weekly</option><option value="monthly" selected>Monthly</option><option value="yearly">Yearly</option></select></label>
         <label>Who pays<select id="bl-who" name="assignee"><option value="shared">Shared</option>${memberIds().map((u) => `<option value="${u}">${esc(info(u).name)}</option>`).join("")}</select></label>
         <button class="b-gold" type="submit">${icon("plus", 16)} Add bill</button>
       </form>
     </section>
     <section class="card c7">
       ${overdue.length ? block("Overdue", "alert", overdue, "") : ""}
-      ${block("Next 30 days", "calendar", soon, "No bills in the next 30 days.")}
-      ${later.length ? block("Later", "clock", later, "") : ""}
+      ${block("Upcoming", "calendar", upcoming, "No upcoming bills.")}
     </section>
-    <section class="card c5">${block("Recently paid", "check", paid, "No paid bills yet.")}</section>
+    <section class="card c5">${block("Recently paid", "check", paid, pm === "all" ? "No paid bills yet." : `No bills paid in ${esc(monthName(pm))}.`, monthPick)}</section>
   </div>`;
 }
 
-/* ---------------- members ---------------- */
+
+/* Upcoming bills as a slideshow: one bill at a time, the next one slides in every few seconds. */
+function billSlides(list, prefix = "", big = false, dots = true) {
+  if (!list.length) return big ? "" : `<p class="small muted">No unpaid bills.</p>`;
+  const n = list.length, at = S.ui.slide % n;
+  const slide = (b, k) => `<div class="slide ${k === at ? "on" : ""}" aria-hidden="${k === at ? "false" : "true"}">
+      ${big ? `<span class="n-md" style="font-family:var(--display)">${esc(billName(b))}</span><p class="small muted">${money(b.amount)}, ${relDay(b.dueDate)}</p>`
+            : `<p class="small muted">${prefix} <b class="num gold">${esc(billName(b))} ${money(b.amount)}</b> ${relDay(b.dueDate)}</p>`}</div>`;
+  return `<div class="slides ${big ? "big" : ""}" data-count="${n}">${list.map(slide).join("")}</div>
+    ${n > 1 && dots ? `<div class="dots">${list.map((_, k) => `<i class="${k === at ? "on" : ""}"></i>`).join("")}</div>` : ""}`;
+}
+// a new day starts while the app is open: draw the page again for the new day
+setInterval(() => { if (S.user && S.ui.day !== today()) render(); }, 60000);
+// move every slideshow on the page to the next bill (no full re-draw)
+setInterval(() => {
+  if (document.hidden) return;
+  const shows = [...document.querySelectorAll(".slides")].filter((el) => +el.dataset.count > 1 && !el.closest(".card:hover"));
+  if (!shows.length) return;
+  S.ui.slide++;
+  shows.forEach((el) => {
+    const at = S.ui.slide % +el.dataset.count;
+    [...el.children].forEach((c, k) => { c.classList.toggle("on", k === at); c.setAttribute("aria-hidden", k === at ? "false" : "true"); });
+    el.nextElementSibling?.classList.contains("dots") && [...el.nextElementSibling.children].forEach((d, k) => d.classList.toggle("on", k === at));
+  });
+}, 3500);
+
+/* ---------------- partners ---------------- */
 function viewMembers() {
   const f = ledger(); const owner = f.ownerId === S.user.uid;
-  return head(`${icon("users", 16)} Members`, "People in this ledger", "") + `
+  return head(`${icon("users", 16)} Partners`, "People in this ledger", "") + `
   <div class="bento">
     <section class="card c7">
-      <div class="card-h"><h3>${icon("users", 16)} Members</h3><span class="chip ${memberIds().length >= MAX_MEMBERS ? "green" : ""}">${memberIds().length} of ${MAX_MEMBERS}</span></div>
+      <div class="card-h"><h3>${icon("users", 16)} Partners</h3><span class="chip ${memberIds().length >= MAX_MEMBERS ? "green" : ""}">${memberIds().length} of ${MAX_MEMBERS}</span></div>
       <div class="list">${memberIds().map((uid) => { const i = info(uid); return `<div class="item">${avatar(i, 42)}
         <div class="grow"><p class="t">${esc(i.name)}${uid === S.user.uid ? ` <span class="faint" style="font-weight:500">(you)</span>` : ""}</p><p class="s">${esc(i.email || "")}</p></div>
-        <span class="chip ${uid === f.ownerId ? "gold" : "green"}">${icon(uid === f.ownerId ? "crown" : "user", 12)} ${uid === f.ownerId ? "Owner" : "Member"}</span>
+        <span class="chip ${uid === f.ownerId ? "gold" : "green"}">${icon(uid === f.ownerId ? "crown" : "user", 12)} ${uid === f.ownerId ? "Owner" : "Partner"}</span>
         ${owner && uid !== S.user.uid ? `<button class="b-sm b-danger" data-action="remove-member" data-id="${uid}">Remove</button>` : ""}</div>`; }).join("")}</div>
       ${S.data.sentInvites.length ? `<div class="card-h" style="margin-top:6px"><h3>${icon("clock", 16)} Waiting for an answer</h3></div><div class="list">${S.data.sentInvites.map((iv) => `<div class="item">${tile("mail", "#facc15", 36)}<span class="grow t">${esc(iv.toEmail)}</span><button class="b-sm b-ghost" data-action="cancel-invite" data-id="${iv.id}">${icon("x", 15)} Cancel</button></div>`).join("")}</div>` : ""}
     </section>
     <section class="card gilt c5">
       <div class="card-h"><h3>${icon("mail", 16)} Invite your partner</h3></div>
-      ${memberIds().length >= MAX_MEMBERS ? `<div class="empty">${icon("users", 26)}<span>This ledger is full. A ledger has ${MAX_MEMBERS} members only.</span></div>`
+      ${memberIds().length >= MAX_MEMBERS ? `<div class="empty">${icon("users", 26)}<span>This ledger is full. A ledger has ${MAX_MEMBERS} people only.</span></div>`
         : S.data.sentInvites.length ? `<div class="empty">${icon("clock", 26)}<span>Waiting for ${esc(S.data.sentInvites[0].toEmail)}. Cancel the invitation to invite another person.</span></div>`
         : `<form data-form="invite" class="stack"><input id="iv-email" name="email" type="email" required placeholder="name@gmail.com" aria-label="Email"><button class="b-gold" type="submit">${icon("mail", 16)} Send invitation</button></form>
       ${DEMO ? `<p class="tiny gold">Demo: jazylle@demo.palduo or duke@demo.palduo</p>` : ""}`}
@@ -703,7 +764,7 @@ function viewMembers() {
     </section>
     <section class="card warn c6">
       <div class="card-h"><h3 class="red">${icon("alert", 16)} ${owner ? "Delete ledger" : "Leave ledger"}</h3></div>
-      <p class="small muted">${owner ? "This deletes the ledger and all its records for every member." : "You lose access to this ledger. Your past records stay."}</p>
+      <p class="small muted">${owner ? "This deletes the ledger and all its records for both partners." : "You lose access to this ledger. Your past records stay."}</p>
       <button class="b-danger" style="align-self:flex-start" data-action="${owner ? "delete-ledger" : "leave-ledger"}">${owner ? "Delete this ledger" : "Leave this ledger"}</button>
     </section>
   </div>`;
@@ -735,14 +796,10 @@ function viewProfile() {
         <button type="submit">${hasPw ? "Change password" : "Set password"}</button>
       </form>
     </section>
-    <section class="card c4">
-      <div class="card-h"><h3>${icon("logout", 16)} Log out</h3></div>
-      <button data-action="logout" style="align-self:flex-start">${icon("logout", 16)} Log out</button>
-    </section>
-    <section class="card warn c8">
+    <section class="card warn c12">
       <div class="card-h"><h3 class="red">${icon("alert", 16)} Delete account</h3></div>
-      <p class="small muted">This deletes your account and your profile. Ledgers that only you use are deleted. In shared ledgers, you are removed and another member becomes the owner. You cannot undo this.</p>
-      <button class="b-danger" data-action="delete-account" style="align-self:flex-start">Delete my account</button>
+      <p class="small muted">This deletes your account and your profile. Ledgers that only you use are deleted. In shared ledgers, you are removed and your partner becomes the owner. You cannot undo this.</p>
+      <button class="b-danger" class="b-sm b-danger" data-action="delete-account" style="align-self:flex-start">Delete my account</button>
     </section>
   </div>`;
 }
@@ -802,6 +859,8 @@ const actions = {
   },
   period: (el) => { S.ui.period = el.dataset.p; render(); },
   shift: (el) => { S.ui.anchor = shiftPeriod(S.ui.period, S.ui.anchor, +el.dataset.d); render(); },
+  report: () => openReport(),
+  "ledger-filter": (el) => { S.ui.ledgerFilter = el.dataset.f; render(); },
   "go-today": () => { S.ui.anchor = today(); render(); },
   "day-shift": (el) => { S.ui.dailyDate = addDays(S.ui.dailyDate, +el.dataset.d); render(); },
   "day-today": () => { S.ui.dailyDate = today(); render(); },
@@ -815,25 +874,31 @@ const actions = {
   },
   "repay-all": (el) => run(() => B.db.add(fpath("savings"), { type: "repay", loanId: el.dataset.id, amount: num(el.dataset.amt), date: today(), uid: S.user.uid, note: "", createdAt: Date.now() }), "Debt fully paid."),
   async "pay-bill"(el) {
+    if (el.disabled) return;
+    el.disabled = true; // one click = one payment
     const b = S.data.bills.find((x) => x.id === el.dataset.id);
-    const rep = b.repeat && b.repeat !== "none";
     await run(async () => {
+      const cur = await B.db.get(fpath(`bills/${b.id}`)); // read the latest copy: the partner may have paid it already
+      if (!cur) throw new Error("This bill was deleted.");
+      if (cur.paid) throw new Error(`${billName(cur)} for ${shortDate(cur.dueDate)} is already paid.`);
       await B.db.update(fpath(`bills/${b.id}`), { paid: true, paidOn: today(), paidBy: S.user.uid });
-      if (rep && !b.nextId) {
-        const next = b.repeat === "weekly" ? addDays(b.dueDate, 7) : b.repeat === "yearly" ? addMonths(b.dueDate, 12) : addMonths(b.dueDate, 1);
-        const { id, ...rest } = b;
-        const nid = await B.db.add(fpath("bills"), { ...rest, dueDate: next, paid: false, paidOn: null, paidBy: null, nextId: null, createdAt: Date.now() });
-        await B.db.update(fpath(`bills/${b.id}`), { nextId: nid });
-      }
-    }, rep ? "Paid. The next bill is added." : "Marked as paid.");
+    }, "Marked as paid.");
   },
-  "unpay-bill": (el) => run(() => B.db.update(fpath(`bills/${el.dataset.id}`), { paid: false, paidOn: null, paidBy: null })),
+  async "unpay-bill"(el) {
+    const b = S.data.bills.find((x) => x.id === el.dataset.id);
+    await run(async () => {
+      await B.db.update(fpath(`bills/${b.id}`), { paid: false, paidOn: null, paidBy: null, nextId: null });
+      // older bills (from the time bills could repeat): also take back the next bill that the payment added, if nobody paid it yet
+      const nb = b.nextId && S.data.bills.find((x) => x.id === b.nextId);
+      if (nb && !nb.paid && nb.prevId === b.id) await B.db.remove(fpath(`bills/${nb.id}`));
+    }, "Payment undone.");
+  },
   "del-bill": async (el) => { if (await confirmBox({ title: "Delete this bill?", text: "You cannot undo this.", okText: "Delete", danger: true })) run(() => B.db.remove(fpath(`bills/${el.dataset.id}`))); },
   async "accept-invite"(el) {
     const iv = S.myInvites.find((x) => x.id === el.dataset.id);
     await run(async () => {
       const target = await B.db.get(`ledgers/${iv.ledgerId}`).catch(() => null); // Firebase: the rules also check this
-      if (target && (target.members || []).length >= MAX_MEMBERS) throw new Error(`This ledger is full. A ledger has ${MAX_MEMBERS} members only.`);
+      if (target && (target.members || []).length >= MAX_MEMBERS) throw new Error(`This ledger is full. A ledger has ${MAX_MEMBERS} people only.`);
       await B.db.update(`ledgers/${iv.ledgerId}`, { members: B.db.arrayUnion(S.user.uid), [`memberInfo.${S.user.uid}`]: { ...myInfo(), allowance: 0 } });
       await B.db.remove(`invites/${iv.id}`);
     }, `You joined ${iv.ledgerName}.`);
@@ -842,7 +907,7 @@ const actions = {
   "cancel-invite": (el) => run(() => B.db.remove(`invites/${el.dataset.id}`), "Invitation cancelled."),
   async "remove-member"(el) {
     if (!await confirmBox({ title: `Remove ${info(el.dataset.id).name}?`, text: "They lose access to this ledger.", okText: "Remove", danger: true })) return;
-    run(() => B.db.update(`ledgers/${S.ledgerId}`, { members: B.db.arrayRemove(el.dataset.id) }), "Member removed.");
+    run(() => B.db.update(`ledgers/${S.ledgerId}`, { members: B.db.arrayRemove(el.dataset.id) }), "Partner removed.");
   },
   async "leave-ledger"() {
     if (!await confirmBox({ title: "Leave this ledger?", text: "You need a new invitation to come back.", okText: "Leave", danger: true })) return;
@@ -851,7 +916,7 @@ const actions = {
   },
   async "delete-ledger"() {
     const f = ledger(); const invites = S.data.sentInvites;
-    if (!await confirmBox({ title: `Delete ${f.name}?`, text: "All expenses, savings, and bills in this ledger are deleted for every member.", okText: "Delete ledger", danger: true, typeWord: "DELETE" })) return;
+    if (!await confirmBox({ title: `Delete ${f.name}?`, text: "All expenses, savings, and bills in this ledger are deleted for both partners.", okText: "Delete ledger", danger: true, typeWord: "DELETE" })) return;
     location.hash = "#/";
     run(() => deleteLedgerData(f.id, invites), "Ledger deleted.");
   },
@@ -878,6 +943,283 @@ const actions = {
     }, "Your account is deleted.");
   },
 };
+
+/* ================================================================== */
+/* Reports: PDF (print page in the PalDuo style) and Excel (.xlsx)     */
+/* Both are made in the browser, with no outside library, so they     */
+/* also work when index.html is opened by double-click.              */
+/* ================================================================== */
+const REPORT_RANGES = [["day", "Day"], ["week", "Week"], ["month", "Month"], ["year", "Year"], ["all", "Everything"]];
+function loggedDates() {
+  const d = S.data;
+  return [...d.expenses.map((e) => e.date), ...d.days.map((x) => x.date || x.id.slice(0, 10)), ...d.savings.map((x) => x.date),
+    ...d.bills.map((b) => b.dueDate), ...d.bills.map((b) => b.paidOn)].filter(Boolean).sort();
+}
+function reportRange(kind, anchor) {
+  if (kind === "year") { const y = anchor.slice(0, 4); return { start: `${y}-01-01`, end: `${y}-12-31`, label: y }; }
+  if (kind === "all") {
+    const ds = loggedDates(); const start = ds[0] || today(); const last = ds.at(-1) || today();
+    return { start, end: last > today() ? last : today(), label: "Everything logged" };
+  }
+  const r = periodRange(kind, anchor);
+  return { ...r, label: kind === "day" ? prettyDate(anchor) + ", " + anchor.slice(0, 4) : periodLabel(kind, anchor) };
+}
+const SAVE_TYPES = { deposit: "Saved", withdraw: "Taken out", loan: "Debt", repay: "Paid debt" };
+function reportData(kind, anchor) {
+  const f = ledger(); const R = reportRange(kind, anchor);
+  const inR = (d) => !!d && d >= R.start && d <= R.end;
+  const ids = memberIds();
+  const exps = S.data.expenses.filter((e) => inR(e.date)).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
+  const days = dateList(R.start, R.end);
+  const allowRows = [];
+  const per = ids.map((uid) => {
+    const mine = exps.filter((e) => e.uid === uid);
+    const logged = (d) => mine.some((e) => e.date === d) || S.data.days.some((x) => x.id === `${d}_${uid}`);
+    let allowance = 0;
+    for (const d of days) {
+      if (!(d <= today() || logged(d))) continue;
+      const a = allowanceFor(uid, d), sp = sum(mine.filter((e) => e.date === d), (e) => e.amount);
+      allowance = num(allowance + a);
+      if (a || sp) allowRows.push({ date: d, name: info(uid).name, allowance: a, spent: sp, left: num(a - sp) });
+    }
+    const spent = sum(mine, (e) => e.amount);
+    return { uid, name: info(uid).name, role: f.ownerId === uid ? "Owner" : "Partner", spent, allowance, left: num(allowance - spent), exps: mine,
+      days: allowRows.filter((a) => a.name === info(uid).name), pct: allowance ? Math.round((spent / allowance) * 100) : (spent ? 100 : 0) };
+  });
+  allowRows.sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
+  const cats = Object.entries(groupBy(exps, (e) => e.category)).map(([c, l]) => [c, sum(l, (e) => e.amount)]).sort((a, b) => b[1] - a[1]);
+  // category x partner table
+  const catRows = cats.map(([c, total]) => ({ cat: c, by: per.map((p) => sum(p.exps.filter((e) => e.category === c), (e) => e.amount)), total }));
+  const sv = savingsSummary();
+  const saves = S.data.savings.filter((x) => inR(x.date)).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt)
+    .map((x) => ({ date: x.date, type: SAVE_TYPES[x.type] || x.type, who: x.type === "loan" ? borrowerOf(x) : info(x.uid).name, note: x.note || "", amount: num(x.amount), sign: x.type === "deposit" || x.type === "repay" ? 1 : -1 }));
+  const debts = sv.loans.filter((l) => kind === "all" || (l.date <= R.end && (!l.st.settled || l.st.settledOn >= R.start)));
+  const bills = S.data.bills.filter((b) => inR(b.dueDate) || (b.paid && inR(b.paidOn))).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  const billStatus = (b) => b.paid ? `Paid ${shortDate(b.paidOn)}` : b.dueDate < today() ? "Overdue" : "Due";
+  const who = (b) => !b.assignee || b.assignee === "shared" ? "Shared" : info(b.assignee).name;
+  const spent = sum(per, (p) => p.spent), allowance = sum(per, (p) => p.allowance);
+  return {
+    f, R, per, exps, allowRows, cats, catRows, saves, debts, bills, billStatus, who,
+    total: { spent, allowance, left: num(allowance - spent), pct: allowance ? Math.round((spent / allowance) * 100) : (spent ? 100 : 0) },
+    savedIn: num(sum(saves.filter((x) => x.type === "Saved"), (x) => x.amount) - sum(saves.filter((x) => x.type === "Taken out"), (x) => x.amount)),
+    balance: sv.balance, openDebt: sv.openDebt,
+    billsPaid: sum(S.data.bills.filter((b) => b.paid && inR(b.paidOn)), (b) => b.amount),
+    billsDue: sum(S.data.bills.filter((b) => !b.paid && inR(b.dueDate)), (b) => b.amount),
+  };
+}
+const reportFile = (D, ext) => `PalDuo-${D.f.name.replace(/[^\w-]+/g, "-").replace(/^-|-$/g, "")}-${D.R.start}${D.R.end !== D.R.start ? "_to_" + D.R.end : ""}.${ext}`;
+
+/* ---------- PDF: a print page that looks like the app ---------- */
+function reportHTML(D) {
+  // A simple report: system fonts only (no web fonts to wait for), plain tables, no pictures.
+  const m = (n) => esc(money(n));
+  const P = D.per;
+  const tbl = (cols, rows, empty, foot = "") => rows.length
+    ? `<table><thead><tr>${cols.map(([h, r]) => `<th class="${r ? "r" : ""}">${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody>${foot}</table>`
+    : `<p class="muted">${empty}</p>`;
+  const range = `${esc(D.R.label)}${D.R.start !== D.R.end ? ` · ${esc(prettyDate(D.R.start))} to ${esc(prettyDate(D.R.end))}` : ""}`;
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(reportFile(D, "pdf").replace(/\.pdf$/, ""))}</title>
+<style>
+@page { size: A4; margin: 14mm; }
+body { margin: 0; font: 10pt/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #111; }
+h1 { margin: 0; font-size: 16pt; } h2 { margin: 18px 0 6px; font-size: 12pt; color: #0f5a3f; border-bottom: 2px solid #0f5a3f; padding-bottom: 3px; }
+h3 { margin: 12px 0 4px; font-size: 10pt; }
+.muted { color: #666; } .red { color: #b3261e; } .green { color: #0f7a55; }
+table { width: 100%; border-collapse: collapse; font-size: 9pt; }
+th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #ddd; vertical-align: top; }
+th { font-size: 8pt; text-transform: uppercase; color: #555; }
+tfoot td { font-weight: 700; border-top: 1px solid #999; }
+.r { text-align: right; white-space: nowrap; } tr { break-inside: avoid; }
+.foot { margin-top: 16px; font-size: 8pt; color: #888; }
+</style></head><body>
+<h1>PalDuo report · ${esc(D.f.name)}</h1>
+<div class="muted">${range}</div>
+
+<h2>Summary</h2>
+${tbl([[""], ...P.map((p) => [esc(p.name), 1]), ["Both", 1]], [
+  `<tr><td>Allowance</td>${P.map((p) => `<td class="r">${m(p.allowance)}</td>`).join("")}<td class="r">${m(D.total.allowance)}</td></tr>`,
+  `<tr><td>Spent</td>${P.map((p) => `<td class="r">${m(p.spent)}</td>`).join("")}<td class="r">${m(D.total.spent)}</td></tr>`,
+  `<tr><td>Left</td>${P.map((p) => `<td class="r ${p.left < 0 ? "red" : ""}">${m(p.left)}</td>`).join("")}<td class="r ${D.total.left < 0 ? "red" : ""}">${m(D.total.left)}</td></tr>`,
+], "")}
+<p>Savings balance: <b>${m(D.balance)}</b> · Saved in this range (net): <b>${m(D.savedIn)}</b> · Open debt: <b>${m(D.openDebt)}</b></p>
+
+<h2>Expenses</h2>
+${P.map((p) => `<h3>${esc(p.name)} (${esc(p.role)})</h3>${tbl([["Date"], ["Category"], ["Note"], ["Amount", 1]],
+  p.exps.map((e) => `<tr><td>${esc(shortDate(e.date))}</td><td>${esc(e.category)}</td><td>${esc(e.note || "")}</td><td class="r">${m(e.amount)}</td></tr>`),
+  "No expenses.", `<tfoot><tr><td colspan="3">Total</td><td class="r">${m(p.spent)}</td></tr></tfoot>`)}`).join("")}
+
+<h2>Savings and debt</h2>
+${tbl([["Date"], ["Type"], ["Person"], ["Amount", 1]],
+  D.saves.map((x) => `<tr><td>${esc(shortDate(x.date))}</td><td>${esc(x.type)}</td><td>${esc(x.who)}</td><td class="r ${x.sign > 0 ? "green" : ""}">${x.sign > 0 ? "+" : "−"}${m(x.amount)}</td></tr>`), "No savings records in this range.")}
+${D.debts.length ? `<h3>Debt</h3>${tbl([["Borrower"], ["Borrowed", 1], ["Interest", 1], ["Paid", 1], ["Balance", 1], ["Status"]],
+  D.debts.map((l) => `<tr><td>${esc(l.who)}</td><td class="r">${m(l.amount)}</td><td class="r">${m(l.st.interest)}</td><td class="r">${m(l.st.paid)}</td><td class="r">${m(l.st.balance)}</td><td>${l.st.settled ? "Paid" : "Open"}</td></tr>`), "")}` : ""}
+
+<h2>Bills</h2>
+${tbl([["Due"], ["Bill"], ["Who pays"], ["Amount", 1], ["Status"]],
+  D.bills.map((b) => `<tr><td>${esc(shortDate(b.dueDate))}</td><td>${esc(billName(b))}</td><td>${esc(D.who(b))}</td><td class="r">${m(b.amount)}</td><td>${esc(D.billStatus(b))}</td></tr>`), "No bills in this range.")}
+<p>Paid: <b>${m(D.billsPaid)}</b> · Still due: <b>${m(D.billsDue)}</b></p>
+<div class="foot">Made on ${esc(new Date().toLocaleString(LOCALE))}</div>
+</body></html>`;
+}
+function printReport(D) {
+  document.getElementById("pd-print")?.remove();
+  const fr = document.createElement("iframe");
+  fr.id = "pd-print"; fr.setAttribute("aria-hidden", "true");
+  fr.style.cssText = "position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none";
+  fr.onload = () => {
+    // no web fonts and no pictures, so the print window opens at once
+    const w = fr.contentWindow;
+    const old = document.title; document.title = w.document.title; // the saved file gets this name
+    w.focus(); w.print();
+    setTimeout(() => { document.title = old; }, 1000);
+  };
+  fr.srcdoc = reportHTML(D);
+  document.body.append(fr);
+}
+
+/* ---------- Excel: a small .xlsx writer (zip + XML) ---------- */
+const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipStore(files, type) {
+  const enc = new TextEncoder(), parts = [], central = []; let offset = 0;
+  for (const f of files) {
+    const name = enc.encode(f.name), data = enc.encode(f.text), crc = crc32(data);
+    const lh = new DataView(new ArrayBuffer(30));
+    [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x0800, 2], [8, 0, 2], [10, 0, 2], [12, 0x21, 2], [14, crc, 4], [18, data.length, 4], [22, data.length, 4], [26, name.length, 2], [28, 0, 2]]
+      .forEach(([o, v, n]) => n === 4 ? lh.setUint32(o, v, true) : lh.setUint16(o, v, true));
+    parts.push(new Uint8Array(lh.buffer), name, data);
+    const ch = new DataView(new ArrayBuffer(46));
+    [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x0800, 2], [10, 0, 2], [12, 0, 2], [14, 0x21, 2], [16, crc, 4], [20, data.length, 4], [24, data.length, 4],
+      [28, name.length, 2], [30, 0, 2], [32, 0, 2], [34, 0, 2], [36, 0, 2], [38, 0, 4], [42, offset, 4]]
+      .forEach(([o, v, n]) => n === 4 ? ch.setUint32(o, v, true) : ch.setUint16(o, v, true));
+    central.push(new Uint8Array(ch.buffer), name);
+    offset += 30 + name.length + data.length;
+  }
+  const size = central.reduce((a, p) => a + p.length, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, size, true); end.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type });
+}
+// cell styles: 0 normal, 1 header, 2 money, 3 title, 4 total money, 5 total label, 6 muted
+const xesc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
+const colName = (i) => { let s = ""; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+function sheetXML(rows, widths) {
+  const body = rows.map((row, r) => `<row r="${r + 1}">${row.map((cell, c) => {
+    if (cell == null || cell === "") return "";
+    const o = typeof cell === "object" ? cell : { v: cell };
+    const ref = colName(c) + (r + 1), s = o.s ? ` s="${o.s}"` : "";
+    return typeof o.v === "number" ? `<c r="${ref}"${s}><v>${o.v}</v></c>` : `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${xesc(o.v)}</t></is></c>`;
+  }).join("")}</row>`).join("");
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${body}</sheetData></worksheet>`;
+}
+function xlsxBlob(sheets) {
+  const M = "http://schemas.openxmlformats.org", n = sheets.length;
+  const font = (o) => `<font>${o.b ? "<b/>" : ""}<sz val="${o.sz || 11}"/><color rgb="${o.c || "FF0D1F17"}"/><name val="Calibri"/></font>`;
+  const fill = (rgb) => `<fill><patternFill patternType="solid"><fgColor rgb="${rgb}"/><bgColor indexed="64"/></patternFill></fill>`;
+  // fonts: 0 normal, 1 white bold, 2 title, 3 bold, 4 muted, 5 section
+  const fonts = [font({}), font({ b: 1, c: "FFFFFFFF" }), font({ b: 1, sz: 18, c: "FF0F5A3F" }), font({ b: 1 }), font({ sz: 10, c: "FF6B7A72" }), font({ b: 1, sz: 13, c: "FF0F5A3F" })];
+  // fills: 0 none, 1 gray125, 2 green, 3 cream, 4 band
+  const fills = [`<fill><patternFill patternType="none"/></fill>`, `<fill><patternFill patternType="gray125"/></fill>`, fill("FF179468"), fill("FFFBF1D6"), fill("FFF1F6F3")];
+  const xf = (numFmt, f, fl, al = "") => `<xf numFmtId="${numFmt}" fontId="${f}" fillId="${fl}" borderId="${fl ? 1 : 0}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"${al ? ` applyAlignment="1"><alignment ${al}/></xf>` : "/>"}`;
+  // styles: 0 normal, 1 header, 2 money, 3 title, 4 total money, 5 total label, 6 muted, 7 band text, 8 band money, 9 section, 10 header right
+  const xfs = [xf(0, 0, 0), xf(0, 1, 2, 'vertical="center"'), xf(164, 0, 0), xf(0, 2, 0), xf(164, 3, 3), xf(0, 3, 3), xf(0, 4, 0), xf(0, 0, 4), xf(164, 0, 4), xf(0, 5, 0), xf(0, 1, 2, 'horizontal="right" vertical="center"')];
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="${M}/spreadsheetml/2006/main">
+<numFmts count="1"><numFmt numFmtId="164" formatCode="&quot;₱&quot;#,##0.00;[Red]-&quot;₱&quot;#,##0.00"/></numFmts>
+<fonts count="${fonts.length}">${fonts.join("")}</fonts><fills count="${fills.length}">${fills.join("")}</fills>
+<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFE3EAE6"/></bottom><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="${xfs.length}">${xfs.join("")}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  const files = [
+    { name: "[Content_Types].xml", text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="${M}/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>` },
+    { name: "_rels/.rels", text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${M}/package/2006/relationships"><Relationship Id="rId1" Type="${M}/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+    { name: "xl/workbook.xml", text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${M}/spreadsheetml/2006/main" xmlns:r="${M}/officeDocument/2006/relationships"><sheets>${sheets.map((s, i) => `<sheet name="${xesc(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>` },
+    { name: "xl/_rels/workbook.xml.rels", text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${M}/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${M}/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${n + 1}" Type="${M}/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
+    { name: "xl/styles.xml", text: styles },
+    ...sheets.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, text: sheetXML(s.rows, s.widths) })),
+  ];
+  return zipStore(files, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+}
+function reportXLSX(D) {
+  const P = D.per;
+  const range = `${D.f.name} · ${D.R.label}${D.R.start !== D.R.end ? ` (${D.R.start} to ${D.R.end})` : ""}`;
+  const top = (t) => [[{ v: t, s: 3 }], [{ v: range, s: 6 }], []];
+  const section = (t) => [{ v: t, s: 9 }];
+  // one table: header row, rows with soft bands, optional total row. money = indexes of money columns
+  const table = (head, rows, money = [], total = null) => [
+    head.map((h, i) => ({ v: h, s: money.includes(i) ? 10 : 1 })),
+    ...rows.map((r, k) => r.map((v, i) => ({ v: money.includes(i) ? num(v) : (v ?? ""), s: money.includes(i) ? (k % 2 ? 8 : 2) : (k % 2 ? 7 : 0) }))),
+    ...(rows.length ? [] : [[{ v: "Nothing in this range.", s: 6 }]]),
+    ...(total ? [total.map((v, i) => ({ v: money.includes(i) ? num(v) : v, s: money.includes(i) ? 4 : 5 }))] : []),
+  ];
+  const names = P.map((p) => p.name);
+  const summary = [
+    ...top("PalDuo ledger report"),
+    section("Partners"),
+    ...table(["", ...names, "Both"], [
+      ["Allowance", ...P.map((p) => p.allowance), D.total.allowance],
+      ["Spent", ...P.map((p) => p.spent), D.total.spent],
+      ["Left", ...P.map((p) => p.left), D.total.left],
+    ], P.map((_, i) => i + 1).concat(P.length + 1)),
+    ["", ...P.map((p) => ({ v: `${p.pct}% used`, s: 6 })), { v: `${D.total.pct}% used`, s: 6 }],
+    [],
+    section("Spending by category"),
+    ...table(["Category", ...names, "Total"], D.catRows.map((c) => [c.cat, ...c.by, c.total]), P.map((_, i) => i + 1).concat(P.length + 1),
+      ["Total", ...P.map((p) => p.spent), D.total.spent]),
+    [],
+    section("Savings, debt, and bills"),
+    ...table(["Item", "Amount"], [["Saved in this range (net)", D.savedIn], ["Savings balance now", D.balance], ["Open debt now", D.openDebt],
+      ["Bills paid in this range", D.billsPaid], ["Bills still due in this range", D.billsDue]], [1]),
+  ];
+  const used = new Set();
+  const sheetName = (n) => { let b = (n || "Partner").replace(/[\[\]:*?/\\]/g, "").slice(0, 28) || "Partner", s = b, i = 2; while (used.has(s.toLowerCase()) || ["summary", "savings and debt", "bills"].includes(s.toLowerCase())) s = `${b} ${i++}`; used.add(s.toLowerCase()); return s; };
+  const partnerSheet = (p) => {
+    const ex = table(["Date", "Category", "Note", "Amount"], p.exps.map((e) => [e.date, e.category, e.note || "", e.amount]), [3], ["Total", "", "", p.spent]);
+    const dy = table(["Date", "Allowance", "Spent", "Left"], p.days.map((a) => [a.date, a.allowance, a.spent, a.left]), [1, 2, 3], ["Total", p.allowance, p.spent, p.left]);
+    // expenses on the left (A to D), days on the right (F to I)
+    const rows = [...top(`${p.name} · ${p.role}`), [...section("Expenses"), "", "", "", "", ...section("By day")]];
+    for (let k = 0; k < Math.max(ex.length, dy.length); k++) rows.push([...(ex[k] || ["", "", "", ""]).concat(Array(4).fill("")).slice(0, 4), "", ...(dy[k] || [])]);
+    return { name: sheetName(p.name), widths: [12, 16, 28, 14, 3, 12, 14, 14, 14], rows };
+  };
+  const sheets = [
+    { name: "Summary", widths: [30, ...P.map(() => 16), 16], rows: summary },
+    ...P.map(partnerSheet),
+    { name: "Savings and debt", widths: [14, 14, 18, 28, 14, 14, 14, 10], rows: [...top("Savings and debt"),
+      section("Savings records"),
+      ...table(["Date", "Type", "Person", "Note", "Amount"], D.saves.map((x) => [x.date, x.type, x.who, x.note, x.sign * x.amount]), [4]),
+      [], section("Debt"),
+      ...table(["Borrower", "Date", "Borrowed", "Interest", "Total", "Paid", "Balance", "Status"],
+        D.debts.map((l) => [l.who, l.date, l.amount, l.st.interest, l.st.total, l.st.paid, l.st.balance, l.st.settled ? "Paid" : "Open"]), [2, 3, 4, 5, 6])] },
+    { name: "Bills", widths: [12, 18, 14, 14, 16, 12], rows: [...top("Bills"),
+      ...table(["Due", "Bill", "Who pays", "Amount", "Status"],
+        D.bills.map((b) => [b.dueDate, billName(b), D.who(b), b.amount, D.billStatus(b)]), [3],
+        ["Total", "", "", sum(D.bills, (b) => b.amount), ""])] },
+  ];
+  return xlsxBlob(sheets);
+}
+function download(blob, name) {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+function openReport() {
+  let kind = ["day", "week", "month"].includes(S.ui.period) ? S.ui.period : "month";
+  modal(`<div class="row">${tile("receipt", "#7fe3b8", 44)}<div><h2>Ledger report</h2><p class="small muted">${esc(ledger().name)}</p></div></div>
+    <div class="stack">
+      <div class="seg" id="rp-kind" role="group" aria-label="Range">${REPORT_RANGES.map(([k, l]) => `<button type="button" data-k="${k}" class="${k === kind ? "on" : ""}">${l}</button>`).join("")}</div>
+      <label id="rp-date-l">Date in the range<input type="date" id="rp-date" value="${S.ui.anchor}"></label>
+      <div class="row end rp-btns"><button type="button" class="b-danger" data-close>Cancel</button>
+        <button type="button" class="b-excel" id="rp-xlsx">${icon("sheet", 16)} Excel</button><button type="button" class="b-pdf" id="rp-pdf">${icon("filePdf", 16)} PDF</button></div>
+    </div>`, (m) => {
+    const date = m.querySelector("#rp-date");
+    const data = () => reportData(kind, date.value || today());
+    const show = () => { m.querySelector("#rp-date-l").style.display = kind === "all" ? "none" : ""; };
+    m.querySelectorAll("#rp-kind button").forEach((b) => b.onclick = () => { kind = b.dataset.k; m.querySelectorAll("#rp-kind button").forEach((x) => x.classList.toggle("on", x === b)); show(); });
+    date.onchange = show;
+    m.querySelector("[data-close]").onclick = closeModal;
+    m.querySelector("#rp-pdf").onclick = () => { const D = data(); closeModal(); printReport(D); };
+    m.querySelector("#rp-xlsx").onclick = () => { const D = data(); download(reportXLSX(D), reportFile(D, "xlsx")); toast("Excel report downloaded."); };
+    show();
+  });
+}
 
 const forms = {
   signin: (fd) => B.auth.signInEmail(fd.get("email").trim(), fd.get("pw")),
@@ -914,15 +1256,20 @@ const forms = {
     return B.db.add(fpath("savings"), { type: "repay", loanId: l.id, uid: S.user.uid, amount: amt, date: today(), note: "", createdAt: Date.now() })
       .then(() => toast(amt >= l.st.balance ? "Debt fully paid." : `Paid ${money(amt)}.`));
   },
-  bill: (fd) => B.db.add(fpath("bills"), {
+  bill: (fd) => {
+    // one bill per category and due date, so the same bill cannot be paid two times
+    const dup = S.data.bills.find((b) => b.category === fd.get("category") && b.dueDate === fd.get("dueDate"));
+    if (dup) throw new Error(`${billName(dup)} for ${shortDate(dup.dueDate)} is already in the list${dup.paid ? " (paid)" : ""}.`);
+    return B.db.add(fpath("bills"), {
     title: fd.get("category"), category: fd.get("category"), amount: num(fd.get("amount")), dueDate: fd.get("dueDate"),
-    repeat: fd.get("repeat"), assignee: fd.get("assignee"), paid: false, uid: S.user.uid, createdAt: Date.now(),
-  }).then(() => toast("Bill added.")),
+    assignee: fd.get("assignee"), paid: false, uid: S.user.uid, createdAt: Date.now(),
+  }).then(() => toast("Bill added."));
+  },
   async invite(fd) {
     const email = fd.get("email").trim().toLowerCase();
     const f = ledger();
     if (email === S.user.email) throw new Error("You are already in this ledger.");
-    if (f.members.length >= MAX_MEMBERS) throw new Error(`This ledger is full. A ledger has ${MAX_MEMBERS} members only.`);
+    if (f.members.length >= MAX_MEMBERS) throw new Error(`This ledger is full. A ledger has ${MAX_MEMBERS} people only.`);
     if (S.data.sentInvites.length + f.members.length >= MAX_MEMBERS) throw new Error("You already invited a partner. Cancel that invitation first.");
     if (Object.entries(f.memberInfo || {}).some(([k, m]) => f.members.includes(k) && m.email === email)) throw new Error("This person is already a member.");
     await B.db.set(`invites/${f.id}_${email}`, { ledgerId: f.id, ledgerName: f.name, toEmail: email, fromUid: S.user.uid, fromName: myInfo().name, createdAt: Date.now() });
@@ -966,6 +1313,7 @@ document.addEventListener("submit", async (e) => {
 });
 document.addEventListener("change", (e) => {
   const t = e.target.dataset.change;
+  if (t === "paid-month") { S.ui.paidMonth = e.target.value; render(); }
   if (t === "daily-date" && e.target.value) { S.ui.dailyDate = e.target.value; render(); }
   if (t === "debt-mode") syncDebtFields();
   if (t === "photo" && e.target.files[0]) {
