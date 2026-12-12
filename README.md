@@ -1,74 +1,99 @@
 # PalDuo
 
-PalDuo is a website for people who manage money together, for example couples or housemates.
+**Live site: https://palduo2026.web.app**
 
-- Sign in with Google (or email and password).
-- Shared ledgers for two partners. Each ledger has 2 people only: you and the partner you invite by email. On Home, filter your ledgers by Owner or Partner.
-- Overview by day, week, and month.
-- Daily Expenses: allowance for the day, expenses (category, amount), amount left.
-- Savings Tracker: add savings, take out, and debt from savings with interest. Each debt has a borrower name.
-  - **Fixed amount:** you set the interest in pesos. It is added one time. ₱1,000 + ₱50 = ₱1,050.
-  - **Weekly percent (compound):** you set a percent. At the end of each full week that the debt is not paid,
-    the percent is added to the full amount that is still owed, including the interest from past weeks.
-    The count starts on the pay-back date (or on the borrow date if you do not set one).
-    A partial payment makes the amount owed smaller, so the interest after it is calculated on the smaller amount.
-- Expected Expenses: bills (the category is the bill name) with amount, due date, and who pays.
-- Bill reminders 3 days before each due date. Each bill is one time: click "Paid" when you pay it, and "Undo" if you clicked by mistake. The same bill cannot be added or paid two times.
-- Reports: on a ledger's Overview, click "Report". Choose Day, Week, Month, Year, or Everything, then download an Excel file (.xlsx, 6 sheets) or a simple PDF. For the PDF, your browser opens its print window at once: choose "Save as PDF".
-- Daily: both partner cards have the same layout. You can change only your own card; your partner's card is read-only for you.
-- Bills: "Recently paid" has a month filter. Choose a month (or "All months") to see the bills that you paid in that month and their total.
-- Savings: when a debt is fully paid, it leaves the Debt list and stays in History with a "Paid" label.
-- Profile: change photo, username, password. Log out. Delete account.
-- Light mode and dark mode. Use the sun or moon button (sidebar, top bar, or sign-in page). PalDuo keeps your choice.
+PalDuo is a shared money ledger for partners. Each person has an account. Together they share one ledger.
+Both people see the same records, and each person changes only their own entries.
 
-The site is plain HTML, CSS, and JavaScript. It has no build step.
-The backend is **Firebase** (Authentication + Cloud Firestore). The free Spark plan is sufficient.
+## What PalDuo does
 
-## Files
+- **Sign in.** Use Google, or an email and a password. Firebase Authentication keeps the accounts.
+- **Shared ledgers.** A ledger has 2 people only: you and the partner you invite. On Home, filter your ledgers by Owner or Partner.
+- **Invites.** Type your partner's email. They see the invitation on their Home screen when they sign in with that email. They click Accept. A third person cannot join. 
+- **Overview.** See the money by day, week, or month.
+- **Daily Expenses.** Set the allowance for the day. Add expenses (category and amount). PalDuo shows the amount that is left. Both partner cards have the same layout. You can change only your own card. Your partner's card is read-only for you.
+- **Savings Tracker.** Add savings and take money out.
+- **Debt.** Lend money from savings with interest. Each debt has a borrower name.
+  - *Fixed amount:* you set the interest in pesos. It is added one time. Example: ₱1,000 + ₱50 = ₱1,050.
+  - *Weekly percent (compound):* you set a percent. At the end of each full week that the debt is not paid, the percent is added to the full amount that is still owed. The count starts on the pay-back date (or on the borrow date if you do not set one). A partial payment makes the amount owed smaller, so the next interest uses the smaller amount.
+  - *Paid history:* when a debt is fully paid, it leaves the Debt list and stays in History with a "Paid" label.
+- **Bills (Expected Expenses).** Add a bill with a name, amount, due date, and who pays. Click "Paid" when you pay it. Click "Undo" if you made a mistake. The same bill cannot be added or paid two times. "Recently paid" has a **month filter**: choose a month (or "All months") to see the bills paid in that month and their total.
+- **Bill reminders.** PalDuo reminds both partners 3 days before a bill is due, and when it is late. You see a reminder card, a count in the sidebar, and a short message when you open PalDuo. You can also turn on browser alerts (see "Bill reminders" below).
+- **Reports.** On a ledger's Overview, click "Report". Choose Day, Week, Month, Year, or Everything. Then download an **Excel file** (.xlsx, 6 sheets) or a simple **PDF**. For the PDF, your browser opens its print window: choose "Save as PDF".
+- **Profile.** Change your photo, username, and password. Log out. Delete your account.
+
+## How it is built
+
+- The site is plain HTML, CSS, and JavaScript. There is no build step.
+- **Firebase Authentication** does sign-in.
+- **Cloud Firestore** stores the data and keeps both partners in sync. Changes show on both screens at once.
+- **Firebase Hosting** puts the site online.
+- If `apiKey` in `public/js/config.js` is empty, PalDuo runs in **demo mode** (see "Run it on your computer").
+
+## Files and folders
 
 ```
-public/index.html        Page shell (double-click to open)
-public/logo.svg          Logo and favicon
-public/css/styles.css    Design
-public/js/config.js      Firebase keys, currency, categories  <-- you edit this
-public/js/backend.js     Firebase and demo backends
-public/js/app.js         Screens and actions
-public/js/utils.js       Dates, money, debt interest
-public/js/icons.js       Icon set and logo drawing
-public/js/fx.js          Glowing cursor and card border glow
-brand/                   Logo files and previews
+public/                  The website. Firebase Hosting uploads this folder.
+  index.html             Page shell
+  logo.svg               Logo and favicon
+  css/styles.css         Design (light and dark mode)
+  js/config.js           Firebase web keys, currency, EmailJS, settings  <-- you edit this
+  js/backend.js          Firebase backend and demo backend
+  js/app.js              Screens, actions, reminders, reports
+  js/utils.js            Dates, money, debt interest
+  js/icons.js            Icon set and logo drawing
+  js/fx.js               Glowing cursor and card border glow
+brand/                   Logo files, previews, other logo concepts
 firestore.rules          Database security rules
+firestore.indexes.json   Database indexes (empty on purpose)
 firebase.json            Firebase Hosting and Firestore settings
+GO-LIVE.md               Step-by-step guide to set up Firebase and go live
 start-windows.bat        Starts a local server (Windows)
 start-mac-linux.sh       Starts a local server (Mac, Linux)
 ```
 
-## Run it now (no setup)
+## Run it on your computer
 
-PalDuo works at once in **demo mode**. You do not need Firebase for this.
-
-- **Fastest:** double-click `public/index.html`. It opens in your browser.
-- **With a local server** (needed later for real Google sign-in and browser alerts):
+- **Fastest (demo mode only):** double-click `public/index.html`.
+- **With a local server** (needed for real Google sign-in and browser alerts):
   - Windows: double-click `start-windows.bat`
   - Mac or Linux: run `./start-mac-linux.sh`
-  - Then open `http://localhost:8080`. (Python 3 or Node.js must be installed.)
+  - Open `http://localhost:8080`. Python 3 or Node.js must be installed.
 
-In demo mode, sign-in is simulated and the data stays only in this browser (localStorage).
-The demo accounts are **Jazylle** (`jazylle@demo.palduo`) and **Duke** (`duke@demo.palduo`).
-To test two people, sign in as Jazylle, make a ledger, and invite `duke@demo.palduo`.
-Then log out, sign in as Duke, and accept the invitation.
+Do not double-click `index.html` when Firebase is on. Firebase sign-in does not work from `file://`.
 
-Demo mode starts when `apiKey` in `public/js/config.js` is empty.
+**Demo mode.** It starts when `apiKey` in `public/js/config.js` is empty. Sign-in is simulated and the data stays only in this browser (localStorage). 
+
+
+## Privacy
+
+- Only the 2 people in a ledger can read or change it. Firestore rules (`firestore.rules`) enforce this. They also refuse bad data, such as a wrong type or a negative amount.
+- A person can join a ledger only with an invitation sent to their email.
+- A person changes only their own allowance and their own expenses.
+- PalDuo stores your name, email, small profile photo, and your money records in Firebase. It has no ads and no analytics.
+- The Firebase web keys in `public/js/config.js` are not secret. The security rules protect the data. Never put a service account file, a password, or a `.env` file in this folder.
+- Never change the rules to `allow read, write: if true`. That makes all data public.
+- If you collect real users' emails, add a privacy note. In the Philippines, the Data Privacy Act applies.
+
+## Free plan (Spark) limits
+
+PalDuo runs on the free Firebase Spark plan. The main limits are:
+
+- Firestore: 1 GiB stored, 50,000 reads per day, 20,000 writes per day.
+- Authentication (email and password): free for 50,000 monthly active users.
+- Hosting: 10 GB stored, 10 GB transfer per month.
+- Firebase sends only about 100 verification or reset emails a day.
+- If you pass a limit, the app stops until the next day. Your data is not lost.
 
 ## Bill reminders
 
-PalDuo reminds you when a bill is due in 3 days or less, or is overdue. It reminds both partners in the ledger. The "Bills due" box and the "Next bills" slideshow use the same bills.
+PalDuo reminds you when a bill is due in 3 days or less, or is late. Both partners get the reminder.
 
 - In the app: a "Bill reminders" card on Home, Overview, and Bills, a count in the sidebar, and a short message when you open PalDuo.
-- Browser alerts: click **Turn on browser alerts** and allow notifications. PalDuo then shows one alert per bill per day. It checks again every hour while PalDuo is open (also in a background tab).
-- Limit: when PalDuo is fully closed, no alert comes. Alerts to a closed browser or phone need a server: Firebase Cloud Functions + Firebase Cloud Messaging (Blaze plan). This is not included yet.
-- Browser alerts need `http://localhost` or `https://`. They do not work when you double-click `index.html`. The in-app reminders work everywhere.
-- To change 3 days, edit `REMIND_DAYS` in `public/js/app.js`.
+- Browser alerts: click **Turn on browser alerts** and allow notifications. It checks every hour while PalDuo is open.
+- When PalDuo is fully closed, no alert comes.
+- Browser alerts need `http://localhost` or `https://`. They do not work from `file://`.
+- To change the 3 days, edit `REMIND_DAYS` in `public/js/app.js`.
 
 ## Brand
 
@@ -82,66 +107,11 @@ so the coin is two halves that make one whole. Other concepts are in `brand/conc
 - Fonts: Outfit (titles and numbers), Plus Jakarta Sans (text). Without internet, the page uses system fonts.
 - Icons: hand-made inline SVG in `public/js/icons.js`. No emoji, no icon download.
 
-## Put the project on GitHub
-
-Open a terminal in the `palduo` folder (the folder with this README), then run:
-
-```
-git init
-git add .
-git commit -m "PalDuo first version"
-git branch -M main
-git remote add origin https://github.com/<your-user>/palduo.git
-git push -u origin main
-```
-
-If `git remote add` says "remote origin already exists", skip that line.
-The `.gitignore` keeps logs, `node_modules`, `.env` files, and zip files out of the repository.
-Note: the Firebase web keys in `public/js/config.js` are not secret. Firestore security rules protect the data.
-
-## Set up Firebase (real sign-in and shared data)
-
-Short version: see `GO-LIVE.md` (step by step, with the expected result of each step).
-
-### 1. Make the Firebase project
-
-1. Go to https://console.firebase.google.com and click **Create a project**. Name it `palduo`.
-2. In the project, click the **Web** icon (`</>`) to add a web app. Name it `PalDuo`.
-3. Copy the `firebaseConfig` values. Paste them into `public/js/config.js`.
-
-### 2. Turn on sign-in
-
-1. Go to **Build > Authentication > Get started**.
-2. In **Sign-in method**, enable **Google**. Select a support email. Click **Save**.
-3. Also enable **Email/Password**. (PalDuo uses it for "Set a password" and for email sign-in.)
-4. In **Settings > Authorized domains**, make sure that your website domain is in the list.
-   `localhost` and `<project-id>.web.app` are in the list by default.
-
-### 3. Make the database
-
-1. Go to **Build > Firestore Database > Create database**.
-2. Select a location near you (for example `asia-southeast1`, Singapore).
-3. Start in **production mode**.
-4. Open the **Rules** tab. Replace all the text with the text in `firestore.rules`. Click **Publish**.
-
-### 4. Test real sign-in on your computer
-
-Google sign-in does not work when you double-click `index.html`. Use the start script and open `http://localhost:8080`.
-
-### 5. Put the website online (Firebase Hosting)
-
-1. Install Node.js. Then run `npm install -g firebase-tools`.
-2. Run `firebase login`.
-3. In the `palduo` folder, run `firebase use --add` and select your project.
-4. Run `firebase deploy`.
-   This uploads the `public` folder and the Firestore rules.
-5. Open `https://<project-id>.web.app`.
-
 ## Notes
 
-- Profile photos are made small (192 × 192 px) and kept in Firestore. You do not need Firebase Storage (Storage needs the paid Blaze plan).
+- Profile photos are made small (192 × 192 px) and kept in Firestore.
 - Google accounts have no PalDuo password. In **Profile**, a Google user can **Set a password**. After that, the user can also sign in with email and password.
 - Firebase asks for a recent sign-in before it changes a password or deletes an account. PalDuo then opens the Google window again (or asks for the current password).
-- Invitations: type the email of the other person's Google account. They see the invitation on their home screen when they sign in.
-- Currency is Philippine peso (₱). To change it, edit `CURRENCY` and `LOCALE` in `config.js`.
-- The Firebase SDK version is set in `config.js` (`FIREBASE_SDK_VERSION`). You can change it to a newer version.
+- Currency is the Philippine peso (₱).
+- Email verification is set by `REQUIRE_EMAIL_VERIFICATION` in `config.js`. If you change it, also change `verified()` in `firestore.rules`, then deploy.
+- The Firebase SDK version is set in `config.js` (`FIREBASE_SDK_VERSION`).
