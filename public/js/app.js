@@ -548,7 +548,7 @@ function viewDaily() {
         <form ${me ? `data-form="expense"` : `onsubmit="return false"`} class="fgrid" style="border-top:1px solid var(--line);padding-top:14px">
           <label>Category<select id="${k}ex-cat" name="category">${EXPENSE_CATEGORIES.map((c) => `<option>${esc(c)}</option>`).join("")}</select></label>
           <label>Amount<input id="${k}ex-amt" name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00" inputmode="decimal"></label>
-          <label>Note<input id="${k}ex-note" name="note" maxlength="80" placeholder="Lunch"></label>
+          <label>Note<input id="${k}ex-note" name="note" maxlength="80" placeholder="Optional"></label>
           <button class="b-gold" type="submit">${icon("plus", 16)} Add expense</button></form>
         ${me ? "" : `<p class="tiny muted lock-note">${icon("alert", 13)} Only ${esc(i.name)} can change this card.</p>`}
       </fieldset>
