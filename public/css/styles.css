@@ -498,7 +498,39 @@ html[data-theme=light] .b-pdf:hover { background: #d4961c; border-color: #a17112
 .rp-btns button { font-weight: 700; }
 
 /* Bills: month filter for "Recently paid" */
-.card-h .month-pick { width: auto; min-height: 32px; height: 32px; margin-left: auto; padding: 4px 30px 4px 10px; font-size: .82rem; border-radius: 10px; }
+.card-h .month-pick, .hist-filter .month-pick { width: auto; min-height: 32px; height: 32px; margin-left: auto; padding: 4px 30px 4px 10px; font-size: .82rem; border-radius: 10px; }
 
 /* Email check bar (Firebase mode, email/password accounts) */
 .verify-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+
+/* Savings category colors: green deposit, red withdraw, yellow debt */
+.b-red { background: #ff8a7a; color: #2a0804; border-color: transparent; }
+.b-red:hover { background: #ffa093; box-shadow: 0 0 22px -4px rgba(255, 138, 122, .55); }
+html[data-theme=light] .b-red { background: #c62f25; color: #fff; }
+html[data-theme=light] .b-red:hover { background: #a8241b; }
+.seg button.cat-green svg { color: var(--g-300); } .seg button.cat-red svg { color: var(--red); } .seg button.cat-gold svg { color: var(--gold-300); }
+.seg button.cat-green.on { background: rgba(52, 195, 138, .18); box-shadow: inset 0 0 0 1px rgba(52, 195, 138, .5); }
+.seg button.cat-red.on { background: rgba(255, 138, 122, .16); box-shadow: inset 0 0 0 1px rgba(255, 138, 122, .5); }
+.seg button.cat-gold.on { background: rgba(230, 189, 87, .16); box-shadow: inset 0 0 0 1px rgba(230, 189, 87, .5); }
+.hist-filter { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 8px; }
+.hist-filter .month-pick { margin-left: 0; }
+
+/* Report controls: one look for every field */
+.rp-f { display: grid; gap: 6px; font-size: .86rem; color: var(--ink-2); font-weight: 600; }
+.rp-f input[type=date] { width: 100%; min-height: 44px; }
+.dd { position: relative; }
+.dd-btn { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: space-between; text-align: left; font-weight: 500; background: var(--well); border: 1px solid var(--line); color: var(--ink); border-radius: 12px; padding: 0 14px; }
+.dd-btn::after { content: ""; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translate(-2px, -2px); margin-left: 10px; flex: none; }
+.dd.open .dd-btn { border-color: rgba(230, 189, 87, .5); box-shadow: 0 0 0 3px rgba(230, 189, 87, .15); }
+.dd-list { margin-top: 6px; max-height: 168px; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--well); padding: 4px; display: grid; gap: 2px; overscroll-behavior: contain; }
+.dd-list[hidden] { display: none; }
+.dd-list button { min-height: 36px; justify-content: flex-start; background: transparent; border-color: transparent; font-weight: 500; padding: 0 10px; border-radius: 8px; }
+.dd-list button:hover { background: var(--glass-hi); }
+.dd-list button.on { background: rgba(230, 189, 87, .16); color: var(--gold-200); }
+
+/* Report dialog: fixed field area, dropdown lists open over it and never move the layout */
+.rp-area { position: relative; height: 250px; }
+.rp-area > * { position: absolute; left: 0; right: 0; top: 0; }
+.rp-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.rp-pair > .rp-f { min-width: 0; }
+.dd-list { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; margin-top: 4px; box-shadow: 0 14px 30px -10px rgba(0, 0, 0, .45); background: var(--modal); }
